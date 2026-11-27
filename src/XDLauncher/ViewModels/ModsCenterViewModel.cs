@@ -12,6 +12,7 @@ public sealed class ModsCenterViewModel : ObservableObject
 {
     private readonly ModrinthService _modrinth = new();
     private readonly ModInstallService _installer;
+    private readonly LoaderInstallerService _loaderInstallers = new();
     private readonly JavaViewModel _java;
     private readonly DialogService _dialogs;
 
@@ -25,6 +26,7 @@ public sealed class ModsCenterViewModel : ObservableObject
     private bool _isInstalling;
     private int _offset;
     private int _total;
+    private CancellationTokenSource? _searchCts;
     private ModrinthProject? _selectedProject;
     private ModrinthVersion? _selectedModVersion;
     private bool _isLoadingVersions;
@@ -35,6 +37,7 @@ public sealed class ModsCenterViewModel : ObservableObject
     private string _progressSpeed = string.Empty;
     private string _progressEta = string.Empty;
     private string _activeProfileLabel = string.Empty;
+    private string _loaderTargetVersion = string.Empty;
 
     public ModsCenterViewModel(JavaViewModel java, DialogService dialogs)
     {
@@ -46,6 +49,7 @@ public sealed class ModsCenterViewModel : ObservableObject
         Library = [];
         Modpacks = [];
         ModpackLibrary = [];
+        LoaderInstallers = [.. LoaderInstallerService.CreateCatalog()];
         GameVersions = [];
         Loaders = [];
         ModVersions = [];
@@ -69,6 +73,8 @@ public sealed class ModsCenterViewModel : ObservableObject
         UpdateCommand = new AsyncRelayCommand<InstalledMod>(UpdateAsync, mod => !IsInstalling && mod is not null, OnError);
         CheckUpdatesCommand = new AsyncRelayCommand(CheckUpdatesAsync, () => !IsLoading, OnError);
         OpenModsFolderCommand = new RelayCommand(OpenModsFolder);
+        InstallLoaderCommand = new AsyncRelayCommand<LoaderInstallerItem>(InstallLoaderAsync,
+            item => !IsInstalling && item is not null, OnError);
         InstallModpackCommand = new AsyncRelayCommand<ModrinthProject>(InstallModpackAsync,
             pack => !IsInstalling && pack is not null, OnError);
         OpenModpackFolderCommand = new RelayCommand<InstalledModpack>(pack =>
@@ -90,6 +96,7 @@ public sealed class ModsCenterViewModel : ObservableObject
     public ObservableCollection<InstalledMod> Library { get; }
     public ObservableCollection<ModrinthProject> Modpacks { get; }
     public ObservableCollection<InstalledModpack> ModpackLibrary { get; }
+    public ObservableCollection<LoaderInstallerItem> LoaderInstallers { get; }
     public ObservableCollection<string> GameVersions { get; }
     public ObservableCollection<string> Loaders { get; }
     public ObservableCollection<ModrinthVersion> ModVersions { get; }
@@ -109,6 +116,7 @@ public sealed class ModsCenterViewModel : ObservableObject
     public AsyncRelayCommand<InstalledMod> UpdateCommand { get; }
     public AsyncRelayCommand CheckUpdatesCommand { get; }
     public RelayCommand OpenModsFolderCommand { get; }
+    public AsyncRelayCommand<LoaderInstallerItem> InstallLoaderCommand { get; }
     public AsyncRelayCommand<ModrinthProject> InstallModpackCommand { get; }
     public RelayCommand<InstalledModpack> OpenModpackFolderCommand { get; }
     public RelayCommand<string> OpenWebsiteCommand { get; }
@@ -271,7 +279,9 @@ public sealed class ModsCenterViewModel : ObservableObject
             InstallSelectedVersionCommand.RaiseCanExecuteChanged();
             LoadVersionsCommand.RaiseCanExecuteChanged();
             InstallModpackCommand.RaiseCanExecuteChanged();
+            InstallLoaderCommand.RaiseCanExecuteChanged();
             UpdateCommand.RaiseCanExecuteChanged();
+            OnPropertyChanged(nameof(ShowProgress));
         }
     }
 
@@ -329,6 +339,12 @@ public sealed class ModsCenterViewModel : ObservableObject
         private set => SetProperty(ref _activeProfileLabel, value);
     }
 
+    public string LoaderTargetVersion
+    {
+        get => _loaderTargetVersion;
+        private set => SetProperty(ref _loaderTargetVersion, value);
+    }
+
     private async Task InitializeAsync()
     {
         try
@@ -378,6 +394,10 @@ public sealed class ModsCenterViewModel : ObservableObject
 
     private async Task SearchAsync(bool reset)
     {
+        _searchCts?.Cancel();
+        var cts = new CancellationTokenSource();
+        _searchCts = cts;
+
         IsLoading = true;
         StatusMessage = "Buscando mods en Modrinth…";
         try
@@ -395,7 +415,9 @@ public sealed class ModsCenterViewModel : ObservableObject
                 SelectedCategory == "Todas" ? null : SelectedCategory,
                 SelectedSort,
                 _offset,
-                24);
+                24,
+                cts.Token);
+            cts.Token.ThrowIfCancellationRequested();
 
             _offset += page.Projects.Count;
             Total = page.Total;
@@ -419,7 +441,7 @@ public sealed class ModsCenterViewModel : ObservableObject
                 SelectedSort,
                 0,
                 24,
-                CancellationToken.None,
+                cts.Token,
                 projectType: "modpack");
             var compatiblePacks = modpackPage.Projects.Where(pack =>
                 pack.Versions.Any(v => v.StartsWith(SelectedGameVersion, StringComparison.OrdinalIgnoreCase)) ||
@@ -431,9 +453,17 @@ public sealed class ModsCenterViewModel : ObservableObject
                     Modpacks.Add(pack);
             });
         }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        {
+            return;
+        }
         finally
         {
-            IsLoading = false;
+            if (ReferenceEquals(_searchCts, cts))
+            {
+                _searchCts = null;
+                IsLoading = false;
+            }
         }
     }
 
@@ -572,6 +602,47 @@ public sealed class ModsCenterViewModel : ObservableObject
         }
     }
 
+    private async Task InstallLoaderAsync(LoaderInstallerItem? item)
+    {
+        if (item is null)
+            return;
+
+        IsInstalling = true;
+        StatusMessage = $"Descargando {item.Name}…";
+        ProgressStage = $"Descargando {item.Name}";
+        ProgressDetail = "Resolviendo versión compatible…";
+        try
+        {
+            var (workspace, profile, gameVersion, _, modsDirectory) = GetTargetContext();
+            TargetFolder = modsDirectory;
+            var progress = new Progress<DownloadProgress>(p => RunOnUi(() =>
+            {
+                ProgressPercent = p.Percent ?? 0;
+                ProgressDetail = $"{item.Name} · {ProgressPercent:0}%";
+            }));
+
+            var resolution = await _loaderInstallers.InstallAsync(item, gameVersion, modsDirectory,
+                progress, CancellationToken.None);
+
+            item.ResolvedVersion = resolution.VersionLabel;
+            _loaderInstallers.RefreshInstalled(LoaderInstallers, modsDirectory);
+            await RefreshLibraryAsync();
+            StatusMessage = $"{item.Name} {resolution.VersionLabel} guardado en {modsDirectory}.";
+            ToastHub.Success(StatusMessage);
+        }
+        finally
+        {
+            IsInstalling = false;
+            ProgressStage = string.Empty;
+            ProgressDetail = string.Empty;
+            ProgressSpeed = string.Empty;
+            ProgressEta = string.Empty;
+            ProgressPercent = 0;
+            OnPropertyChanged(nameof(ShowProgress));
+            InstallLoaderCommand.RaiseCanExecuteChanged();
+        }
+    }
+
     private async Task RefreshLibraryAsync()
     {
         var workspace = _java.ActiveWorkspace;
@@ -588,9 +659,22 @@ public sealed class ModsCenterViewModel : ObservableObject
             ActiveProfileLabel = profile is null
                 ? workspace.DisplayName
                 : $"{workspace.DisplayName} · {profile.VersionId} · {profile.ModLoader}";
-            TargetFolder = version is null
-                ? "Sin versión Java seleccionada"
-                : workspace.GetModsDirectory(profile ?? _java.ActiveStore.GetOrCreate(version.Id));
+            if (version is null)
+            {
+                TargetFolder = "Sin versión Java seleccionada";
+                LoaderTargetVersion = SelectedGameVersion;
+                _loaderInstallers.RefreshInstalled(LoaderInstallers,
+                    Path.Combine(workspace.GamesDirectory, "__sin_version__"));
+            }
+            else
+            {
+                var effectiveProfile = profile ?? _java.ActiveStore.GetOrCreate(version.Id);
+                TargetFolder = workspace.GetModsDirectory(effectiveProfile);
+                LoaderTargetVersion = string.IsNullOrWhiteSpace(effectiveProfile.VersionId)
+                    ? version.Id
+                    : effectiveProfile.VersionId;
+                _loaderInstallers.RefreshInstalled(LoaderInstallers, TargetFolder);
+            }
         });
     }
 

@@ -43,8 +43,6 @@ public sealed class ShellViewModel : ObservableObject
         _updateCheckService = updateCheckService;
         _account = account;
 
-        _updateService.UpdateChecked += OnUpdateChecked;
-        _updateService.UpdateAvailable += OnUpdateAvailable;
 
         _updateCheckService.UpdateChecked += OnUpdateChecked;
         _updateCheckService.UpdateAvailable += OnUpdateAvailable;
@@ -63,6 +61,7 @@ public sealed class ShellViewModel : ObservableObject
         Home.JavaPage = Java;
         Mods = new ModsCenterViewModel(Java, dialogs);
         Mods.OpenJavaRequested += () => Navigate("java");
+        Java.OpenModsRequested += () => Navigate("mods");
         SettingsPage = new SettingsViewModel(Settings, Profile, account);
         ProfilePage = new ProfilePageViewModel(Profile, Settings, SettingsPage, account, () => Navigate("settings"));
 
@@ -382,24 +381,20 @@ public sealed class ShellViewModel : ObservableObject
 
     private void OnToastRequested(ToastMessage toast)
     {
-        // ToastHub puede notificar desde hilos secundarios: siempre se vuelve al hilo de UI.
-        var dispatcher = Application.Current?.Dispatcher;
-        if (dispatcher is not null && !dispatcher.CheckAccess())
-        {
-            dispatcher.Invoke(() =>
-            {
-                Toasts.Add(toast);
-                ScheduleToastDismiss(toast);
-            });
-        }
-        else
+        // ToastHub puede notificar desde hilos secundarios: toda la colección se edita en UI.
+        void Apply()
         {
             Toasts.Add(toast);
+            while (Toasts.Count > 4)
+                Toasts.RemoveAt(0);
             ScheduleToastDismiss(toast);
         }
 
-        while (Toasts.Count > 4)
-            Toasts.RemoveAt(0);
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is not null && !dispatcher.CheckAccess())
+            dispatcher.Invoke(Apply);
+        else
+            Apply();
     }
 
     /// <summary>Cierra automáticamente la notificación tras unos segundos.</summary>
@@ -436,7 +431,7 @@ public sealed class ShellViewModel : ObservableObject
         OnPropertyChanged(nameof(LastUpdateInfo));
     }
 
-    private void OnUpdateAvailable(UpdateInfo info, bool isAvailable)
+    private async void OnUpdateAvailable(UpdateInfo info, bool isAvailable)
     {
         _lastUpdateInfo = info;
         OnPropertyChanged(nameof(LastUpdateInfo));
@@ -447,21 +442,29 @@ public sealed class ShellViewModel : ObservableObject
         if (!isAvailable || !Settings.Settings.AutoCheckUpdates)
             return;
 
-        _ = ApplyGitHubUpdateAsync(info);
+        try
+        {
+            await ApplyGitHubUpdateAsync(info);
+        }
+        catch (Exception ex)
+        {
+            LogService.Error(ex, "No se pudo procesar la actualización disponible.");
+        }
     }
 
     private async Task ApplyGitHubUpdateAsync(UpdateInfo info)
     {
         var dispatcher = Application.Current?.Dispatcher;
-        if (dispatcher is not null && !dispatcher.CheckAccess())
-        {
-            dispatcher.Invoke(() => _ = ApplyGitHubUpdateAsync(info));
-            return;
-        }
 
-        if (!_dialogs.Confirm("Actualización disponible",
+        bool Confirm()
+            => _dialogs.Confirm("Actualización disponible",
                 $"Hay una nueva versión {info.LatestVersion} del launcher. ¿Descargarla e instalarla ahora?",
-                "Actualizar", "Ahora no"))
+                "Actualizar", "Ahora no");
+
+        var confirmed = dispatcher is not null && !dispatcher.CheckAccess()
+            ? await dispatcher.InvokeAsync(Confirm)
+            : Confirm();
+        if (!confirmed)
             return;
 
         try
@@ -495,6 +498,15 @@ public sealed class ShellViewModel : ObservableObject
         {
             Settings.ApplyInitial();
 
+            try
+            {
+                await MobileState.InitializeAsync();
+            }
+            catch (Exception ex)
+            {
+                LogService.Warn("No se pudo inicializar Mobile Connect: " + ex.Message);
+            }
+
             if (Settings.Settings.AutoCheckUpdates)
             {
                 InitializationStatus = "Comprobando actualizaciones…";
@@ -516,9 +528,15 @@ public sealed class ShellViewModel : ObservableObject
     {
         ToastHub.ToastRequested -= OnToastRequested;
         Game.Launched -= OnGameLaunched;
+        try
+        {
+            MobileState.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        }
+        catch (Exception ex)
+        {
+            LogService.Warn("No se pudo cerrar la sesión móvil: " + ex.Message);
+        }
         MobileState.FullscreenChanged -= OnFullscreenChanged;
-        _updateService.UpdateChecked -= OnUpdateChecked;
-        _updateService.UpdateAvailable -= OnUpdateAvailable;
         _updateCheckService.UpdateChecked -= OnUpdateChecked;
         _updateCheckService.UpdateAvailable -= OnUpdateAvailable;
         _updateCheckService.StatusMessage -= OnStatusMessage;

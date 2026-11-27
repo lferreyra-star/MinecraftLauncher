@@ -1,0 +1,75 @@
+# XD Launcher — Plan de evolución y registro de cambios
+
+## Estado verificado
+
+- SDK instalado: .NET 11.0.100. Destino: `net10.0-windows10.0.19041.0`, WPF, x64.
+- Proyectos: `src/XDLauncher/XDLauncher.csproj` (aplicación) y `tools/AssetGen/AssetGen.csproj` (herramienta de assets). Sin solución `.sln`, sin paquetes NuGet: solo BCL de .NET.
+- Compilación de referencia: `dotnet build src/XDLauncher/XDLauncher.csproj -c Debug -p:Platform=x64` → 0 errores, 0 advertencias.
+- Pruebas de referencia: `MinecraftLauncher.exe --selftest` → 19 comprobaciones, resultado correcto (dependen de red las pruebas [13]–[16] y [19]).
+- Versión actual: 1.3.9 (`XDLauncher.csproj:19`).
+
+## Inventario de funcionalidades
+
+### FUNCIONANDO
+- Java: manifiesto oficial Mojang, instalación de versiones con verificación SHA-1, librerías/natives, Fabric, lanzamiento real, workspaces Premium/No-Premium aislados, perfiles persistentes.
+- Mods: cliente Modrinth real, búsqueda paginada, instalación con hash, dependencias obligatorias, activar/desactivar, actualización, biblioteca por perfil, modpacks `.mrpack`.
+- Bedrock: detección mediante PackageManager, verificación de componentes, lanzamiento COM con respaldo de shell, importación y eliminación de complementos.
+- Mobile Connect: enumeración ADB, conexión/pairing Wi-Fi, captura de pantalla, scrcpy real, inyección táctil, inicialización y cierre conectados al ciclo de vida.
+- Descargas: reanudación por rangos HTTP, reintentos con retroceso, descarga atómica, errores tipificados.
+- Actualizaciones: comprobación GitHub, extracción del SHA-256, descarga verificada e instalador silencioso.
+- Autenticación: cuenta XD (Firebase), flujo Google con puente loopback y nonce, DPAPI, handoff `xdlauncher://`.
+- Interfaz: 10 temas, acentos, fondos, animaciones, navegación, toasts globales, persistencia atómica de ajustes.
+- Diagnóstico: LogService con rotación, manejadores globales de excepciones, `--selftest`.
+
+### INCOMPLETO
+- Forge/NeoForge/Quilt: se resuelven y descargan sus instaladores, pero el launcher no los ejecuta ni crea la versión derivada.
+- Perfiles Java: falta duplicar perfiles, argumentos JVM por perfil y selector de workspace enlazado.
+- Bedrock: sin toggle de complementos, administrador de mundos ni copias de seguridad; la comprobación de versión es heurística.
+- Mobile: auto-reconexión cosmética, mapeo táctil sin foco real, calibración con letterbox imprecisa.
+- Descargas: sin pausa real, ETA ni velocidad en la interfaz; sin cola concurrente.
+- Actualizaciones: sin ajustes de UI, reintento ni recuperación/rollback.
+- Autenticación: la pila Microsoft no es alcanzable desde la UI; la renovación de token no tiene temporizador.
+- Pruebas: `--selftest` son pruebas de integración con servicios reales; no hay proyecto de pruebas unitarias.
+
+### NO IMPLEMENTADO
+- CurseForge, shaders/datapacks/mundos/backups de Java, transferencia de archivos e instalación APK en móvil.
+- Compra/instalación desde Microsoft Store (los botones abren la URI de la Store).
+- XD Profile, XD Modpacks, XD Servers, XD Performance, XD Themes como módulos propios.
+- Métricas de rendimiento y rollback de actualizaciones.
+
+## Plan por fases
+
+1. **Fase 1 — Estabilidad y arquitectura**: `App.xaml.cs`, `LogService.cs`, `DiagnosticService.cs`, `ShellViewModel.cs`, `Core/Commands.cs`, `HomeViewModel.cs`, `SelfTestService.cs`.
+2. **Fase 2 — Java Edition**: `JavaService.cs`, `JavaViewModel.cs`, `JavaWorkspace.cs`, `JavaView.xaml`, `ModsCenterViewModel.cs`, nuevo servicio de loaders oficiales.
+3. **Fase 3 — Bedrock**: `GameService.cs`, `AddonService.cs`, `AddonsViewModel.cs`, `GameView.xaml`.
+4. **Fase 4 — Mobile Connect**: `MobileConnectState.cs`, `AdbService.cs`, `InputMappingService.cs`, `MobileView.xaml`.
+5. **Fase 5 — Módulos XD**: nuevos ViewModels/Views y navegación en `ShellViewModel.cs` / `App.xaml`.
+6. **Fase 6 — Descargas y actualizaciones**: `DownloadService.cs`, `DownloadViewModel.cs`, `UpdateService.cs`, `UpdateCheckService.cs`.
+7. **Fase 7 — Autenticación y seguridad**: `AuthService.cs`, `XdAuthService.cs`, `LocalAuthBridge.cs`, `App.xaml.cs`.
+8. **Fase 8 — XD Universe**: `Themes/*.xaml`, `MainWindow.xaml`, `Core/AnimationHelper.cs`.
+9. **Fase 9 — Calidad**: proyecto de pruebas unitarias, escenarios de fallo reales.
+
+Cada entrega: analizar → listar archivos → implementar → compilar → ejecutar `--selftest` → verificar regresiones → documentar.
+
+## Registro de cambios
+
+### Fase 1, entrega 1 — base estable
+- `Core/Commands.cs`: `NavigationItem` inicializa sus propiedades no anulables, eliminando advertencias CS8618.
+- `ViewModels/HomeViewModel.cs`: selección de banner robusta ante parámetro nulo.
+- `ViewModels/ShellViewModel.cs`: flujo de actualización `async`/`await` de extremo a extremo; la confirmación se marshala al dispatcher sin recursión ni fire-and-forget.
+- `Services/SelfTestService.cs`: nueva prueba [20] determinista (normalización de loaders, saneamiento PII del diagnóstico, catálogo de instaladores).
+- Verificación: compilación 0 errores/0 advertencias; `--selftest` correcto.
+
+### Entregas previas de estabilización (auditoría)
+- Lanzamiento Bedrock deja de informar éxito falso; regex del SHA-256 del release corregido.
+- Complementos y descargas cargan automáticamente; toasts sincronizados con el dispatcher.
+- Actualización de mods aislada por perfil; búsqueda Modrinth cancelable y caché concurrente.
+- Mobile Connect inicializado y disposed con el ciclo de la shell; scrcpy no cierra procesos ajenos.
+- Verificación SHA-1 de Mojang en librerías, cliente e índice de recursos.
+- Botón ficticio "Descargar mods" sustituido por navegación al Centro de Mods; eliminado `ModDownloadService.cs` (URLs no oficiales).
+- Informe de selftest con PII excluido del instalador y borrado de `dist/`.
+- Bindings rotos, toggle invertido, acento personalizado en vivo, toggle de inicio con Windows, versiones dinámicas y nombres accesibles.
+
+## Pendiente para las próximas entregas
+
+Forge/NeoForge/Quilt reales, duplicado de perfiles y argumentos JVM, mundo/backups Bedrock, foco táctil y transferencia de archivos, gestor de descargas con pausa/ETA, rollback de updates, renovación de tokens, módulos XD, proyecto de pruebas unitarias y revisión de contraste/reduced-motion.

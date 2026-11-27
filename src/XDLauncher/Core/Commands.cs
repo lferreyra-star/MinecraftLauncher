@@ -168,10 +168,10 @@ public sealed class AsyncRelayCommand : ICommand
 
 public sealed class NavigationItem
 {
-    public string Key { get; set; }
-    public string Title { get; set; }
-    public string Glyph { get; set; }
-    public string Subtitle { get; set; }
+    public string Key { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string Glyph { get; set; } = string.Empty;
+    public string Subtitle { get; set; } = string.Empty;
     public string Group { get; set; } = "General";
-    public object Page { get; set; }
+    public object Page { get; set; } = new();
 }

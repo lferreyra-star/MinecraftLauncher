@@ -221,7 +221,7 @@
                                     <DataTemplate>
                                         <Button Style="{StaticResource GhostButton}" HorizontalContentAlignment="Left"
                                                 Foreground="{DynamicResource HeroForegroundBrush}" Margin="0,0,0,2"
-                                                Command="{Binding DataContext.OpenNewsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                 Command="{Binding DataContext.OpenNewsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding}">
                                             <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
                                         </Button>
@@ -257,7 +257,7 @@
                                 </Border>
                                 <StackPanel Margin="12,2,0,0">
                                     <TextBlock Text="{Binding AccountProviderLabel}" FontWeight="SemiBold" />
-                                    <TextBlock Text="{Binding AccountStatusText}" Style="{StaticResource HomeSmall}" />
+                                     <TextBlock Text="{Binding AccountStatusLabel}" Style="{StaticResource HomeSmall}" />
                                 </StackPanel>
                             </StackPanel>
                             <Button Style="{StaticResource GhostButton}" Content="Abrir perfil XD" Height="42" Margin="0,16,0,0"

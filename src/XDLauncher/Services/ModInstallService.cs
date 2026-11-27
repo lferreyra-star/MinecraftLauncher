@@ -210,7 +210,10 @@ public sealed class ModInstallService
             Dependencies = current.Dependencies
         };
 
-        var library = GetLibrary(workspace).Where(m => !string.Equals(m.ProjectId, current.ProjectId, StringComparison.OrdinalIgnoreCase)).ToList();
+        var library = GetLibrary(workspace)
+            .Where(m => !(string.Equals(m.ProjectId, current.ProjectId, StringComparison.OrdinalIgnoreCase) &&
+                          string.Equals(m.ProfileId, current.ProfileId, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
         library.Add(updated);
         WriteLibrary(workspace, library);
         return updated;

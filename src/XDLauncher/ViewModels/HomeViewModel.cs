@@ -84,6 +84,8 @@ public sealed class HomeViewModel : ObservableObject
         PreviousBannerCommand = new RelayCommand(PreviousBanner);
         SelectBannerCommand = new RelayCommand<string>(name =>
         {
+            if (name is null)
+                return;
             var index = BannerTitles.ToList().IndexOf(name);
             if (index >= 0) BannerIndex = index;
         });

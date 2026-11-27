@@ -664,6 +664,14 @@ public sealed class MobileConnectState : ObservableObject, IAsyncDisposable
 
     private async Task InstallToolsAsync()
     {
+        if (IsStreaming && !_dialogs.Confirm("Instalar herramientas",
+                "Actualizar scrcpy requiere cerrar la transmisión activa. ¿Continuar?",
+                "Continuar", "Cancelar"))
+            return;
+
+        if (IsStreaming)
+            await StopStreamAsync();
+
         IsBusy = true;
         try
         {

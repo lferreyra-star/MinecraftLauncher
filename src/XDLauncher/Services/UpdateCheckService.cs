@@ -152,7 +152,7 @@ public sealed class UpdateCheckService
 
             if (string.IsNullOrWhiteSpace(sha256))
             {
-                var match = Regex.Match(body, @"SHA-256[:\s]*([a-fA-F0-9]{64})", RegexOptions.IgnoreCase);
+                var match = Regex.Match(body, @"SHA-256[^a-fA-F0-9\r\n]{0,32}([a-fA-F0-9]{64})", RegexOptions.IgnoreCase);
                 if (match.Success)
                     sha256 = match.Groups[1].Value;
             }

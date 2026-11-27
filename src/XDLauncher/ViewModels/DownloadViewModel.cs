@@ -33,6 +33,8 @@ public sealed class DownloadViewModel : ObservableObject
             item => item is not null && item.State is DownloadState.Completed or DownloadState.ReadyToInstall);
         refreshCommand = new AsyncRelayCommand(RefreshAsync, () => !_isRefreshing, OnError);
         cancelAllCommand = new RelayCommand(CancelAll, () => _downloads.IsAnyDownloading);
+
+        _ = EnsureLoadedAsync();
     }
 
     public ObservableCollection<DownloadItem> Items { get; } = [];

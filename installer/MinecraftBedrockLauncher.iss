@@ -60,7 +60,7 @@ Name: "startmenuicon"; Description: "Crear un acceso directo en el menú &Inicio
 Name: "quicklaunch"; Description: "Añadir el lanzador al menú &contextual de Windows"; GroupDescription: "Integración:"; Flags: unchecked
 
 [Files]
-Source: "..\dist\MinecraftLauncher\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\dist\MinecraftLauncher\*"; DestDir: "{app}"; Excludes: "selftest-report.txt,*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\README.md"; DestDir: "{app}"; DestName: "README.md"; Flags: ignoreversion
 
 [InstallDelete]

@@ -863,8 +863,8 @@
                     <Border Style="{StaticResource SettingsSubCard}" Margin="0,16,0,0">
                         <StackPanel>
                             <WrapPanel>
-                                <Button Content="Iniciar con Windows" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8"
-                                        Command="{Binding State.OpenStartupAppsCommand}" />
+                                <CheckBox Content="Iniciar con Windows" Style="{StaticResource ToggleSwitch}"
+                                          IsChecked="{Binding State.StartWithWindows, Mode=TwoWay}" Margin="0,0,8,8" />
                                 <Button Content="Abrir registros" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8"
                                         Command="{Binding State.OpenLogsFolderCommand}" />
                                 <Button Content="Datos del launcher" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8"
@@ -874,7 +874,7 @@
                             <WrapPanel>
                                 <Button Content="Limpiar caché" Style="{StaticResource DangerButton}" Margin="0,0,8,0"
                                         Command="{Binding State.ClearCacheCommand}" />
-                                <Button Content="Actualizar manualmente" Style="{StaticResource SecondaryButton}"
+                                <Button Content="Actualizar información" Style="{StaticResource SecondaryButton}"
                                         Command="{Binding State.RefreshSystemInfoCommand}" />
                             </WrapPanel>
                         </StackPanel>

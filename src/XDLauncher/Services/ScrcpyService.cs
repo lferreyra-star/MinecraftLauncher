@@ -214,6 +214,14 @@ public sealed class ScrcpyService
             {
                 try
                 {
+                    string? path = null;
+                    try { path = process.MainModule?.FileName; }
+                    catch (Exception) { }
+
+                    if (!string.IsNullOrWhiteSpace(path) &&
+                        !path.StartsWith(Paths.ScrcpyDirectory, StringComparison.OrdinalIgnoreCase))
+                        continue;
+
                     if (!process.HasExited)
                         process.Kill(entireProcessTree: true);
                 }

@@ -96,7 +96,7 @@ public sealed class SettingsState : ObservableObject
         ClearCacheCommand = new RelayCommand(ClearCache);
         ResetCommand = new RelayCommand(ResetSettings);
         OpenGraphicsSettingsCommand = new RelayCommand(() => FileOps.OpenUrl("ms-settings:display-advanced"));
-        OpenTaskManagerCommand = new RelayCommand(() => FileOps.OpenUrl("taskmgr.exe"));
+        OpenTaskManagerCommand = new RelayCommand(OpenTaskManager);
         RefreshSystemInfoCommand = new RelayCommand(RefreshSystemInfo);
         OpenStartupAppsCommand = new RelayCommand(() => FileOps.OpenUrl("ms-settings:startupapps"));
         OpenAboutLinkCommand = new RelayCommand(() => FileOps.OpenUrl("https://www.minecraft.net"));
@@ -746,6 +746,22 @@ public sealed class SettingsState : ObservableObject
         {
             LogService.Error(ex, "No se pudo limpiar la caché.");
             ToastHub.Error("No se pudo limpiar toda la caché.");
+        }
+    }
+
+    private static void OpenTaskManager()
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("taskmgr.exe")
+            {
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            LogService.Warn("No se pudo abrir el Administrador de tareas: " + ex.Message);
+            ToastHub.Error("No se pudo abrir el Administrador de tareas.");
         }
     }
 

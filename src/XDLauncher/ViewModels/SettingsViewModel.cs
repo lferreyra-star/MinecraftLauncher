@@ -69,6 +69,7 @@ public sealed class SettingsViewModel : ObservableObject
     public XdAccount Account => _account;
     public IReadOnlyList<SettingsCategory> Categories { get; }
     public IReadOnlyList<string> ThemeOptions => ThemeManager.ThemeNames;
+    public IReadOnlyList<string> PreferredChannelOptions { get; } = ["Retail", "Preview"];
 
     public string SelectedCategory
     {

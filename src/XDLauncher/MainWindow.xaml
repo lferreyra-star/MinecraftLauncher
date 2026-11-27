@@ -322,9 +322,9 @@
                                 </StackPanel>
                             </Button>
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Button Style="{StaticResource ChromeButton}" Content="&#xE921;" Click="Minimize_Click" ToolTip="Minimizar" />
-                                <Button x:Name="MaximizeButton" Style="{StaticResource ChromeButton}" Content="&#xE922;" Click="Maximize_Click" ToolTip="Maximizar" />
-                                <Button Style="{StaticResource ChromeCloseButton}" Content="&#xE8BB;" Click="Close_Click" ToolTip="Cerrar" />
+                                <Button Style="{StaticResource ChromeButton}" Content="&#xE921;" Click="Minimize_Click" ToolTip="Minimizar" AutomationProperties.Name="Minimizar" />
+                                <Button x:Name="MaximizeButton" Style="{StaticResource ChromeButton}" Content="&#xE922;" Click="Maximize_Click" ToolTip="Maximizar" AutomationProperties.Name="Maximizar" />
+                                <Button Style="{StaticResource ChromeCloseButton}" Content="&#xE8BB;" Click="Close_Click" ToolTip="Cerrar" AutomationProperties.Name="Cerrar" />
                             </StackPanel>
                         </StackPanel>
                     </Grid>
@@ -455,6 +455,7 @@
                             </Border>
                             <TextBlock Grid.Column="1" Text="{Binding Message}" Margin="10,0,10,0" VerticalAlignment="Center" />
                             <Button Grid.Column="2" Content="&#xE711;" Style="{StaticResource IconButton}" Width="26" Height="26"
+                                    AutomationProperties.Name="Cerrar notificación"
                                     Command="{Binding DataContext.DismissToastCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                     CommandParameter="{Binding}" />
                         </Grid>

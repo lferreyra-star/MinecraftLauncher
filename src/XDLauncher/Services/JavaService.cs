@@ -235,7 +235,8 @@ public sealed class JavaService
                     Current = 0,
                     Total = 1
                 });
-                await DownloadIfMissingAsync(clientUrl, jarPath, clientSize, null, cancellationToken);
+                await DownloadIfMissingAsync(clientUrl, jarPath, clientSize,
+                    GetString(clientElement, "sha1"), cancellationToken);
             }
         }
 
@@ -562,7 +563,8 @@ public sealed class JavaService
         var indexDirectory = Path.Combine(_workspace.AssetsDirectory, "indexes");
         Directory.CreateDirectory(indexDirectory);
         var indexPath = Path.Combine(indexDirectory, id + ".json");
-        await DownloadIfMissingAsync(url!, indexPath, GetLong(assetIndex, "size"), null, cancellationToken);
+        await DownloadIfMissingAsync(url!, indexPath, GetLong(assetIndex, "size"),
+            GetString(assetIndex, "sha1"), cancellationToken);
 
         List<(string Name, string Hash, long Size)> objects = [];
         var virtualAssets = false;
@@ -712,16 +714,55 @@ public sealed class JavaService
     private static async Task DownloadIfMissingAsync(string url, string destination, long size, string? sha1,
         CancellationToken cancellationToken)
     {
-        _ = sha1;
+        var expected = ExtractSha1(sha1);
         if (File.Exists(destination))
         {
-            var length = new FileInfo(destination).Length;
-            if (size <= 0 || length == size)
+            if (expected is not null)
+            {
+                if (string.Equals(await ComputeSha1Async(destination, cancellationToken), expected,
+                        StringComparison.OrdinalIgnoreCase))
+                    return;
+                File.Delete(destination);
+            }
+            else if (size <= 0 || new FileInfo(destination).Length == size)
+            {
                 return;
+            }
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
         await DownloadService.DownloadAsync(url, destination, null, cancellationToken);
+
+        if (expected is not null)
+        {
+            var actual = await ComputeSha1Async(destination, cancellationToken);
+            if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
+            {
+                File.Delete(destination);
+                throw new InvalidOperationException(
+                    $"La integridad de '{Path.GetFileName(destination)}' no coincide con el SHA-1 publicado.");
+            }
+        }
+        else if (size > 0 && new FileInfo(destination).Length != size)
+        {
+            File.Delete(destination);
+            throw new InvalidOperationException($"La descarga de '{Path.GetFileName(destination)}' está incompleta.");
+        }
+    }
+
+    private static string? ExtractSha1(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+        var match = Regex.Match(value, "[a-fA-F0-9]{40}");
+        return match.Success ? match.Value.ToLowerInvariant() : null;
+    }
+
+    private static async Task<string> ComputeSha1Async(string path, CancellationToken cancellationToken)
+    {
+        await using var stream = File.OpenRead(path);
+        var hash = await SHA1.HashDataAsync(stream, cancellationToken);
+        return Convert.ToHexString(hash).ToLowerInvariant();
     }
 
     private static string MavenPath(string name)

@@ -43,6 +43,8 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? _operationCts;
     private bool _disposed;
 
+    public event Action? OpenModsRequested;
+
     public JavaViewModel(SettingsState settings, ProfileState profile, DialogService dialogs)
     {
         _settings = settings;
@@ -106,7 +108,8 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
         OpenProfileModsCommand = new RelayCommand(OpenProfileMods);
         OpenProfileSavesCommand = new RelayCommand(OpenProfileSaves);
         OpenWorkspaceLogsCommand = new RelayCommand(() => FileOps.OpenFolder(ActiveWorkspace.LogsDirectory));
-        ModDownloadCommand = new AsyncRelayCommand(ModDownloadAsync, () => SelectedVersion is { IsInstalled: true } && !IsBusy && !IsVersionRunning(SelectedVersion.Id));
+        ModDownloadCommand = new AsyncRelayCommand<JavaVersionEntry>(ModDownloadAsync,
+            _ => SelectedVersion is { IsInstalled: true } && !IsBusy && !IsVersionRunning(SelectedVersion.Id));
 
         _premiumJava.RunningChanged += OnRunningChanged;
         _noPremiumJava.RunningChanged += OnRunningChanged;
@@ -144,7 +147,7 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
     public RelayCommand OpenProfileModsCommand { get; }
     public RelayCommand OpenProfileSavesCommand { get; }
     public RelayCommand OpenWorkspaceLogsCommand { get; }
-    public AsyncRelayCommand ModDownloadCommand { get; }
+    public AsyncRelayCommand<JavaVersionEntry> ModDownloadCommand { get; }
 
     public string SearchText
     {
@@ -584,48 +587,10 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
         }
     }
 
-    private async Task ModDownloadAsync()
+    private Task ModDownloadAsync(JavaVersionEntry? parameter)
     {
-        if (SelectedVersion is null || SelectedVersion.IsBusy)
-            return;
-
-        var profile = ActiveStore.GetOrCreate(SelectedVersion.Id);
-        _operationCts = new CancellationTokenSource();
-        BeginOperation("Descargando mods para " + SelectedVersion.Id, SelectedVersion.Id);
-        StatusMessage = $"Iniciando descarga de mods para {SelectedVersion.Id}…";
-        var progress = CreateProgress();
-
-        try
-        {
-            // Download compatible mods for this version
-            var modDownloadService = new ModDownloadService();
-            await modDownloadService.DownloadModsAsync(SelectedVersion.Id, ActiveWorkspace, profile, progress, _operationCts.Token);
-
-            profile.LastPlayedAt = DateTimeOffset.Now;
-            ActiveStore.SaveProfile(profile);
-            ActiveStore.Config.LastVersionId = SelectedVersion.Id;
-            ActiveStore.SaveConfig();
-
-            StatusMessage = $"Mods descargados para {SelectedVersion.Id}.";
-            ToastHub.Success($"Mods descargados para {SelectedVersion.Id}.");
-            RefreshView();
-        }
-        catch (OperationCanceledException)
-        {
-            StatusMessage = "Descarga de mods cancelada.";
-            ToastHub.Warning("Descarga de mods cancelada.");
-        }
-        catch (Exception ex)
-        {
-            LogService.Error(ex, "No se pudieron descargar los mods para " + SelectedVersion.Id);
-            StatusMessage = "No se pudieron descargar los mods.";
-            _dialogs.ShowError("No se pudieron descargar los mods",
-                $"No se pudieron descargar los mods para {SelectedVersion.Id}.{Environment.NewLine}{Environment.NewLine}{ex.Message}");
-        }
-        finally
-        {
-            EndOperation();
-        }
+        OpenModsRequested?.Invoke();
+        return Task.CompletedTask;
     }
 
     private void SetActiveWorkspace(JavaWorkspaceKind kind)

@@ -244,7 +244,7 @@
                                                     <TextBlock Text="{Binding Loader}" Style="{StaticResource Caption}" Foreground="{DynamicResource AccentBrush}" />
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <Button Content="{Binding IsEnabled, Converter={StaticResource BoolToText}, ConverterParameter=ACTIVAR|DESACTIVAR}" Style="{StaticResource TinyButton}"
+                                                     <Button Content="{Binding IsEnabled, Converter={StaticResource BoolToText}, ConverterParameter=DESACTIVAR|ACTIVAR}" Style="{StaticResource TinyButton}"
                                                             Command="{Binding DataContext.ToggleCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                             CommandParameter="{Binding}" />
                                                     <Button Content="Actualizar" Style="{StaticResource TinyButton}" Margin="6,0,0,0"
@@ -350,6 +350,82 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </StackPanel>
+                        </ScrollViewer>
+                    </StackPanel>
+                </TabItem>
+
+                <TabItem Header="INSTALADORES">
+                    <StackPanel Margin="0,10,0,0">
+                        <Grid>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Instaladores oficiales para Minecraft" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding LoaderTargetVersion, StringFormat=' · {0}'}"
+                                           Style="{StaticResource Caption}" Foreground="{DynamicResource AccentBrush}"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                            <Button Content="Abrir carpeta mods" Style="{StaticResource GhostButton}"
+                                    HorizontalAlignment="Right" Command="{Binding OpenModsFolderCommand}" />
+                        </Grid>
+                        <TextBlock Text="Las versiones se resuelven desde los catálogos oficiales de Forge y OptiFine; los JAR se guardan en el mods del perfil elegido."
+                                   Style="{StaticResource Caption}" Margin="0,6,0,0" TextWrapping="Wrap" />
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="520" Margin="0,10,0,0">
+                            <ItemsControl ItemsSource="{Binding LoaderInstallers}">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource ModCard}">
+                                            <Grid>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" /><RowDefinition Height="*" />
+                                                    <RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
+                                                <Grid>
+                                                    <Border Width="48" Height="48" CornerRadius="14" Background="{DynamicResource ChipBrush}">
+                                                        <TextBlock Text="{Binding IconGlyph}" FontFamily="{StaticResource IconFont}" FontSize="19"
+                                                                   Foreground="{DynamicResource AccentBrush}"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Border>
+                                                    <Border Style="{StaticResource Pill}" HorizontalAlignment="Right">
+                                                        <TextBlock Text="{Binding Badge}" FontSize="9" FontWeight="Bold"
+                                                                   Foreground="{DynamicResource AccentBrush}" />
+                                                    </Border>
+                                                </Grid>
+                                                <StackPanel Grid.Row="1" Margin="0,12,0,0">
+                                                    <TextBlock Text="{Binding Name}" Style="{StaticResource CardTitle}" />
+                                                    <TextBlock Text="{Binding Description}" Style="{StaticResource BodyText}"
+                                                               Margin="0,6,0,0" MaxHeight="48" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding Note}" Style="{StaticResource Caption}"
+                                                               Margin="0,8,0,0" TextWrapping="Wrap" MaxHeight="42" />
+                                                </StackPanel>
+                                                <Grid Grid.Row="2" Margin="0,8,0,0">
+                                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                                                        <Border Style="{StaticResource Pill}"
+                                                                Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVisibility}}">
+                                                            <TextBlock Text="{Binding StateLabel}" FontSize="9" FontWeight="Bold"
+                                                                       Foreground="{DynamicResource AccentBrush}" />
+                                                        </Border>
+                                                        <TextBlock Text="{Binding ResolvedVersion, StringFormat='v{0}'}"
+                                                                   Style="{StaticResource Caption}" Margin="8,0,0,0"
+                                                                   Visibility="{Binding ResolvedVersion, Converter={StaticResource NullToVisibility}}" />
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding InstalledFileName}" Style="{StaticResource Caption}"
+                                                               HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"
+                                                               MaxWidth="210" ToolTip="{Binding InstalledFileName}" />
+                                                </Grid>
+                                                <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,8,0,0">
+                                                    <Button Content="{Binding ActionLabel}" Style="{StaticResource PrimaryButton}"
+                                                            FontSize="11" Padding="16,7"
+                                                            Command="{Binding DataContext.InstallLoaderCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                            CommandParameter="{Binding}" />
+                                                    <Button Content="Abrir sitio" Style="{StaticResource GhostButton}" FontSize="11" Margin="6,0,0,0"
+                                                            Command="{Binding DataContext.OpenWebsiteCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                            CommandParameter="{Binding Website}" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </ScrollViewer>
                     </StackPanel>
                 </TabItem>

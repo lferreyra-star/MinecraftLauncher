@@ -345,11 +345,11 @@ public sealed class GameService
             var running = IsGameRunning();
             return new LaunchResult
             {
-                Success = true,
+                Success = running,
                 ProcessId = processId,
                 Message = running
                     ? "Minecraft se está ejecutando."
-                    : "Minecraft se está iniciando. Puede tardar unos segundos."
+                    : $"La activación se envió (PID {processId}), pero el proceso de Minecraft no apareció. Comprueba Microsoft Store o abre el juego una vez desde el menú Inicio."
             };
         }
         catch (Exception ex) when (ex is COMException or InvalidCastException or Win32Exception or UnauthorizedAccessException)
@@ -384,10 +384,10 @@ public sealed class GameService
             var running = IsGameRunning();
             return new LaunchResult
             {
-                Success = true,
+                Success = running,
                 Message = running
                     ? "Minecraft se está ejecutando."
-                    : "Se solicitó el inicio de Minecraft. Si no aparece, ábrelo una vez desde el menú Inicio para registrar la aplicación."
+                    : "Se solicitó el inicio de Minecraft, pero el proceso no apareció. Ábrelo una vez desde el menú Inicio para registrar la aplicación."
             };
         }
         catch (Exception ex)

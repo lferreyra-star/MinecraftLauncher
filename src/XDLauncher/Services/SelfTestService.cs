@@ -90,7 +90,10 @@ public sealed class SelfTestService
             var game = new GameService();
             snapshot = await game.DetectAsync();
             if (snapshot.Error is { Length: > 0 })
+            {
                 Fail("Error de detección: " + snapshot.Error);
+                failures++;
+            }
             else if (snapshot.Installations.Count == 0)
                 Line("  No hay una instalación de Minecraft en este equipo (resultado esperado si no está comprado/instalado).");
             else
@@ -702,6 +705,62 @@ public sealed class SelfTestService
         catch (Exception ex)
         {
             Fail("Error probando el sistema visual global: " + ex.Message);
+            failures++;
+        }
+
+        Line(string.Empty);
+        Line("[19] Resolución real de instaladores Forge y OptiFine");
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(30));
+            var service = new LoaderInstallerService();
+            var catalog = LoaderInstallerService.CreateCatalog();
+            var forgeItem = catalog.First(item => item.Key == "forge");
+            var optiFineItem = catalog.First(item => item.Key == "optifine");
+
+            var forge = await service.ResolveAsync(forgeItem, "1.20.1", timeout.Token);
+            if (!forge.FileName.StartsWith("forge-1.20.1-", StringComparison.OrdinalIgnoreCase) ||
+                !forge.FileName.EndsWith("-installer.jar", StringComparison.OrdinalIgnoreCase) ||
+                !forge.DownloadUrl.StartsWith("https://maven.minecraftforge.net/", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Forge devolvió un instalador inesperado: " + forge.FileName);
+
+            var optiFine = await service.ResolveAsync(optiFineItem, "1.20.1", timeout.Token);
+            if (!optiFine.FileName.StartsWith("OptiFine_1.20.1_", StringComparison.OrdinalIgnoreCase) ||
+                !optiFine.DownloadUrl.Contains("downloadx?f=", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("OptiFine devolvió un enlace inesperado: " + optiFine.FileName);
+
+            Pass($"Instaladores resueltos: Forge {forge.VersionLabel} · OptiFine {optiFine.VersionLabel}.");
+        }
+        catch (Exception ex)
+        {
+            Fail("Error resolviendo instaladores reales: " + ex.Message);
+            failures++;
+        }
+
+        Line(string.Empty);
+        Line("[20] Comprobaciones deterministas sin red");
+        try
+        {
+            if (!string.Equals(JavaModLoaders.Normalize("fOrGe"), JavaModLoaders.Forge, StringComparison.Ordinal) ||
+                !string.Equals(JavaModLoaders.Normalize("desconocido"), JavaModLoaders.Vanilla, StringComparison.Ordinal))
+                throw new InvalidOperationException("La normalización de loaders no es estable.");
+
+            var diagnosticReport = DiagnosticService.BuildReport("prueba prueba@ejemplo.com C:\\Users\\EVIL\\Documents");
+            if (diagnosticReport.Contains("prueba@ejemplo.com", StringComparison.OrdinalIgnoreCase) ||
+                diagnosticReport.Contains("C:\\Users\\EVIL", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("El informe de diagnóstico expone datos personales.");
+
+            var catalog = LoaderInstallerService.CreateCatalog();
+            if (catalog.Count != 2 || catalog.Any(item =>
+                    string.IsNullOrWhiteSpace(item.Name) || string.IsNullOrWhiteSpace(item.Website)))
+                throw new InvalidOperationException("El catálogo de instaladores no es válido.");
+
+            Pass("Loaders, saneamiento de diagnóstico y catálogo verificados sin depender de la red.");
+        }
+        catch (Exception ex)
+        {
+            Fail("Error en las comprobaciones deterministas: " + ex.Message);
             failures++;
         }
 

@@ -93,6 +93,9 @@ public static class ThemeManager
         {
             // Mantén el último color válido.
         }
+
+        if (string.Equals(_appliedAccent, "Personalizado", StringComparison.OrdinalIgnoreCase))
+            ApplyAccent("Personalizado", CurrentTheme);
     }
 
     public static void ApplyTransparency(double level)

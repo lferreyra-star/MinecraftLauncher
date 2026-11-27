@@ -61,7 +61,7 @@ public sealed class ModrinthService
     };
 
     private readonly HttpClient _http;
-    private readonly Dictionary<string, (DateTimeOffset At, string Json)> _cache = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTimeOffset At, string Json)> _cache = new();
     private readonly TimeSpan _cacheTtl = TimeSpan.FromMinutes(10);
 
     public ModrinthService()

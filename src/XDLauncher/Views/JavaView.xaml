@@ -325,10 +325,10 @@
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                     <TextBlock Text="MODLOADER" Style="{StaticResource StatLabel}" />
-                                    <TextBlock Grid.Column="1" Text="FABRIC / FORGE" Style="{StaticResource Caption}" FontSize="9" />
-                                </Grid>
-                                <ComboBox ItemsSource="{Binding ModLoaderOptions}" SelectedItem="{Binding ModLoader}" Margin="0,8,0,0" />
-                                <Button Content="Descargar mods" Style="{StaticResource LaunchSecondaryButton}" Margin="0,8,0,0" Command="{Binding ModDownloadCommand}" />
+                                     <TextBlock Grid.Column="1" Text="FABRIC" Style="{StaticResource Caption}" FontSize="9" />
+                                 </Grid>
+                                 <ComboBox ItemsSource="{Binding ModLoaderOptions}" SelectedItem="{Binding ModLoader}" Margin="0,8,0,0" />
+                                 <Button Content="Abrir centro de mods" Style="{StaticResource LaunchSecondaryButton}" Margin="0,8,0,0" Command="{Binding ModDownloadCommand}" />
                             </StackPanel>
                         </Border>
 

@@ -56,6 +56,8 @@ public sealed class AddonsViewModel : ObservableObject
         OpenItemCommand = new RelayCommand(OpenItem);
         OpenLibraryCommand = new RelayCommand(() => FileOps.OpenFolder(Paths.LibraryDirectory));
         OpenGameFolderCommand = new RelayCommand(OpenGameFolder);
+
+        _ = EnsureLoadedAsync();
     }
 
     public ObservableCollection<AddonItem> Items { get; }
@@ -292,13 +294,16 @@ public sealed class AddonsViewModel : ObservableObject
         {
             var results = await _addons.ImportFileAsync(file, GetChannel());
             _dialogs.ShowImportResults(results);
-            if (results.Any(r => r.Success))
+            var installed = results.Count(r => r.Success);
+            if (installed > 0)
                 ToastHub.Success($"'{item.Name}' se instaló en Minecraft.");
-            await RefreshAsync(force: true);
+            else
+                ToastHub.Error("No se pudo instalar el complemento. Revisa el informe de importación.");
         }
         finally
         {
             IsBusy = false;
+            await RefreshAsync(force: true);
         }
     }
 
@@ -326,12 +331,11 @@ public sealed class AddonsViewModel : ObservableObject
                 ToastHub.Success("Elemento enviado a la Papelera de reciclaje.");
             else
                 ToastHub.Error("No se pudo eliminar el elemento.");
-
-            await RefreshAsync(force: true);
         }
         finally
         {
             IsBusy = false;
+            await RefreshAsync(force: true);
         }
     }
 
