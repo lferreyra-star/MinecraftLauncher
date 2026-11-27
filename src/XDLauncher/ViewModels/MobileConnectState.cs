@@ -67,6 +67,8 @@ public sealed class MobileConnectState : ObservableObject, IAsyncDisposable
         DisconnectCommand = new AsyncRelayCommand(DisconnectAsync, () => !IsBusy);
         InstallToolsCommand = new AsyncRelayCommand(InstallToolsAsync, () => !IsBusy);
         RefreshCommand = new AsyncRelayCommand(RefreshAsync, () => !IsBusy);
+        PushFileCommand = new AsyncRelayCommand(PushFileAsync, () => !IsBusy && HasDevice);
+        PullFileCommand = new AsyncRelayCommand(PullFileAsync, () => !IsBusy && HasDevice);
 
         _timer = new DispatcherTimer(DispatcherPriority.Background)
         {
@@ -97,6 +99,8 @@ public sealed class MobileConnectState : ObservableObject, IAsyncDisposable
     public AsyncRelayCommand DisconnectCommand { get; }
     public AsyncRelayCommand InstallToolsCommand { get; }
     public AsyncRelayCommand RefreshCommand { get; }
+    public AsyncRelayCommand PushFileCommand { get; }
+    public AsyncRelayCommand PullFileCommand { get; }
 
     /// <summary>Raised when the embedded stream window must be attached to a host.</summary>
     public event Action<IntPtr>? StreamWindowAvailable;
@@ -888,6 +892,67 @@ public sealed class MobileConnectState : ObservableObject, IAsyncDisposable
         }
     }
 
+    private async Task PushFileAsync()
+    {
+        var device = SelectedDevice;
+        if (device is null)
+            return;
+        var files = _dialogs.PickAnyFiles();
+        var local = files?.FirstOrDefault();
+        if (local is null)
+            return;
+        var remote = _dialogs.Prompt("Enviar archivo al teléfono", "Ruta de destino", "/sdcard/Download/");
+        if (string.IsNullOrWhiteSpace(remote))
+            return;
+
+        IsBusy = true;
+        try
+        {
+            var result = await _adb.PushAsync(device.Serial, local, remote, CancellationToken.None);
+            NotificationRequested?.Invoke(result.Message, !result.Ok);
+        }
+        catch (Exception ex)
+        {
+            LogService.Error(ex, "No se pudo enviar el archivo al teléfono.");
+            NotificationRequested?.Invoke("No se pudo enviar el archivo: " + ex.Message, true);
+        }
+        finally
+        {
+            IsBusy = false;
+            RaiseCommandStates();
+        }
+    }
+
+    private async Task PullFileAsync()
+    {
+        var device = SelectedDevice;
+        if (device is null)
+            return;
+        var remote = _dialogs.Prompt("Recibir archivo del teléfono", "Ruta remota", "/sdcard/Download/");
+        if (string.IsNullOrWhiteSpace(remote))
+            return;
+        var destination = _dialogs.PickFolder("Carpeta de destino en el PC");
+        if (string.IsNullOrWhiteSpace(destination))
+            return;
+
+        IsBusy = true;
+        try
+        {
+            var result = await _adb.PullAsync(device.Serial, remote, destination, CancellationToken.None);
+            NotificationRequested?.Invoke(result.Message, !result.Ok);
+        }
+        catch (Exception ex)
+        {
+            LogService.Error(ex, "No se pudo recibir el archivo del teléfono.");
+            NotificationRequested?.Invoke("No se pudo recibir el archivo: " + ex.Message, true);
+        }
+        finally
+        {
+            IsBusy = false;
+            RaiseCommandStates();
+        }
+    }
+
     #endregion
 
     private void RaiseCommandStates()
@@ -902,6 +967,8 @@ public sealed class MobileConnectState : ObservableObject, IAsyncDisposable
         ConfigureTouchCommand.RaiseCanExecuteChanged();
         DisconnectCommand.RaiseCanExecuteChanged();
         InstallToolsCommand.RaiseCanExecuteChanged();
+        PushFileCommand.RaiseCanExecuteChanged();
+        PullFileCommand.RaiseCanExecuteChanged();
         RefreshCommand.RaiseCanExecuteChanged();
     }
 

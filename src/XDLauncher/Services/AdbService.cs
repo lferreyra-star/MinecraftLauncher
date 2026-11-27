@@ -399,6 +399,46 @@ public sealed class AdbService
         return services;
     }
 
+    public async Task<(bool Ok, string Message)> PushAsync(string serial, string localPath,
+        string remotePath, CancellationToken cancellationToken = default)
+    {
+        if (AdbPath is null)
+            return (false, "ADB no está instalado.");
+        if (!File.Exists(localPath))
+            return (false, "El archivo local no existe.");
+        if (string.IsNullOrWhiteSpace(remotePath))
+            return (false, "Indica la ruta de destino en el teléfono.");
+
+        var result = await ProcessRunner.RunAsync(AdbPath,
+            $"-s {Quote(serial)} push {Quote(localPath)} {Quote(remotePath)}",
+            timeout: TimeSpan.FromMinutes(5), cancellationToken: cancellationToken);
+        return result.Success
+            ? (true, $"Archivo enviado a {remotePath}.")
+            : (false, result.Combined);
+    }
+
+    public async Task<(bool Ok, string Message)> PullAsync(string serial, string remotePath,
+        string localDirectory, CancellationToken cancellationToken = default)
+    {
+        if (AdbPath is null)
+            return (false, "ADB no está instalado.");
+        if (string.IsNullOrWhiteSpace(remotePath))
+            return (false, "Indica la ruta remota del archivo.");
+        Directory.CreateDirectory(localDirectory);
+
+        var result = await ProcessRunner.RunAsync(AdbPath,
+            $"-s {Quote(serial)} pull {Quote(remotePath)} {Quote(localDirectory)}",
+            timeout: TimeSpan.FromMinutes(5), cancellationToken: cancellationToken);
+        return result.Success
+            ? (true, $"Archivo recibido en {localDirectory}.")
+            : (false, result.Combined);
+    }
+
+    public static string QuoteArgument(string value)
+        => "\"" + value.Replace("\"", "\\\"") + "\"";
+
+    private static string Quote(string value) => QuoteArgument(value);
+
     public async Task<string> ShellAsync(string serial, string command,
         CancellationToken cancellationToken = default)
     {

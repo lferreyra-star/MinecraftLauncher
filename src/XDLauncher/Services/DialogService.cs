@@ -75,6 +75,18 @@ public sealed class DialogService
         return dialog.ShowDialog(GetOwner()) == true ? dialog.FileNames : null;
     }
 
+    public IReadOnlyList<string>? PickAnyFiles()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Selecciona un archivo para enviar al teléfono",
+            Filter = "Todos los archivos|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        return dialog.ShowDialog(GetOwner()) == true ? dialog.FileNames : null;
+    }
+
     public IReadOnlyList<string>? PickZipFiles()
     {
         var dialog = new OpenFileDialog

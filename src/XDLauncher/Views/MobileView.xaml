@@ -94,6 +94,8 @@
                             </StackPanel>
                             <StackPanel Margin="0,0,0,0">
                                 <Button Content="CONFIGURAR CONTROLES" Style="{StaticResource SecondaryButton}" Margin="0,0,0,4" Command="{Binding ConfigureControlsCommand}" />
+                                <Button Content="ENVIAR ARCHIVO" Style="{StaticResource SecondaryButton}" Margin="4,6,0,4" Command="{Binding PushFileCommand}" />
+                                <Button Content="RECIBIR ARCHIVO" Style="{StaticResource SecondaryButton}" Margin="4,6,0,4" Command="{Binding PullFileCommand}" />
                                 <Button Content="REFRESCAR" Style="{StaticResource SecondaryButton}" Margin="4,0,0,4" Command="{Binding RefreshCommand}" />
                                 <Button Content="DESCONECTAR" Style="{StaticResource DangerButton}" Margin="4,0,0,4" Command="{Binding DisconnectCommand}" />
                             </StackPanel>

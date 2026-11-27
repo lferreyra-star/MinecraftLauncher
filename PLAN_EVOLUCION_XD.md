@@ -14,7 +14,7 @@
 - Java: manifiesto oficial Mojang, instalación de versiones con verificación SHA-1, librerías/natives, Fabric, Forge, NeoForge y Quilt (instaladores/perfiles oficiales ejecutados, versión derivada y argumentos heredados), lanzamiento real, workspaces Premium/No-Premium aislados, perfiles persistentes, gestor de resource packs/shaders/datapacks/mundos con backups y restauración.
 - Mods: cliente Modrinth real, búsqueda paginada, instalación con hash, dependencias obligatorias, activar/desactivar, actualización, biblioteca por perfil, modpacks `.mrpack`.
 - Bedrock: detección mediante PackageManager, verificación de componentes, lanzamiento COM con respaldo de shell, importación, eliminación, activación y desactivación de complementos, inventario de mundos con copias ZIP y restauración.
-- Mobile Connect: enumeración ADB, conexión/pairing Wi-Fi, captura de pantalla, scrcpy real, inyección táctil con foco real, reconexión automática, inicialización y cierre conectados al ciclo de vida.
+- Mobile Connect: enumeración ADB, conexión/pairing Wi-Fi, captura de pantalla, scrcpy real, inyección táctil con foco real, reconexión automática, transferencia de archivos por `adb push/pull`, inicialización y cierre conectados al ciclo de vida.
 - Descargas: reanudación por rangos HTTP, reintentos con retroceso, descarga atómica, errores tipificados.
 - Actualizaciones: comprobación GitHub, extracción del SHA-256, descarga verificada e instalador silencioso.
 - Autenticación: cuenta XD (Firebase), flujo Google con puente loopback y nonce, DPAPI, handoff `xdlauncher://`.
@@ -25,14 +25,14 @@
 - Gestión de perfiles Java: todos los campos principales editables (memoria, Java, directorio, loader y argumentos JVM), duplicado de perfiles y persistencia aislada verificada.
 - Perfiles Java: falta duplicar perfiles, argumentos JVM por perfil y selector de workspace enlazado.
 - Bedrock: la comprobación de versión es heurística (los complementos ya pueden activarse y desactivarse).
-- Mobile: calibración con letterbox imprecisa y sin transferencia de archivos.
+- Mobile: calibración con letterbox imprecisa e instalación de APK no implementada.
 - Descargas: sin pausa real, ETA ni velocidad en la interfaz; sin cola concurrente.
 - Actualizaciones: sin ajustes de UI, reintento ni recuperación/rollback.
 - Autenticación: la pila Microsoft no es alcanzable desde la UI; la renovación de token no tiene temporizador.
 - Pruebas: `--selftest` son pruebas de integración con servicios reales; no hay proyecto de pruebas unitarias.
 
 ### NO IMPLEMENTADO
-- CurseForge, transferencia de archivos e instalación APK en móvil.
+- CurseForge e instalación APK en móvil.
 - Compra/instalación desde Microsoft Store (los botones abren la URI de la Store).
 - XD Profile, XD Modpacks, XD Servers, XD Performance, XD Themes como módulos propios.
 - Métricas de rendimiento y rollback de actualizaciones.
@@ -52,6 +52,13 @@
 Cada entrega: analizar → listar archivos → implementar → compilar → ejecutar `--selftest` → verificar regresiones → documentar.
 
 ## Registro de cambios
+
+### Fase 4, entrega 2 — Transferencia de archivos
+- `Services/AdbService.cs`: `PushAsync` y `PullAsync` reales con `adb push/pull`, tiempo de espera y citado seguro de rutas.
+- `Services/DialogService.cs`: selector genérico de archivos.
+- `ViewModels/MobileConnectState.cs` + `Views/MobileView.xaml`: comandos y botones "ENVIAR ARCHIVO" / "RECIBIR ARCHIVO" con destino y carpeta elegidos por el usuario.
+- `Services/SelfTestService.cs`: prueba [28] de citado de rutas con espacios y comillas.
+- Verificación: build 0 errores; `--selftest` correcto con 28 comprobaciones. La transferencia real requiere un dispositivo conectado, por lo que no se declara probada en este entorno.
 
 ### Fase 4, entrega 1 — Control táctil y reconexión
 - `ViewModels/MobileConnectState.cs`: el puente de entrada recibe el handle de la ventana del launcher y de scrcpy, de modo que `HasFocus` ya permite mapear teclas y ratón solo cuando el foco está en la transmisión; se comprueba el resultado de `ConfigureAsync`.

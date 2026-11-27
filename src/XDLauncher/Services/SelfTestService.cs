@@ -975,6 +975,24 @@ public sealed class SelfTestService
         }
 
         Line(string.Empty);
+        Line("[28] Argumentos ADB para transferencia de archivos");
+        try
+        {
+            var quoted = AdbService.QuoteArgument("C:\\Mis archivos\\mapa.mcworld");
+            if (!quoted.StartsWith('"') || !quoted.EndsWith('"') || !quoted.Contains("Mis archivos"))
+                throw new InvalidOperationException("La ruta con espacios no se preservó al citar el argumento.");
+            var injected = AdbService.QuoteArgument("a\" b");
+            if (!injected.Contains("\\\""))
+                throw new InvalidOperationException("Las comillas del argumento no se escaparon.");
+            Pass("Rutas con espacios y comillas citadas de forma segura para ADB.");
+        }
+        catch (Exception ex)
+        {
+            Fail("Error citando argumentos ADB: " + ex.Message);
+            failures++;
+        }
+
+        Line(string.Empty);
         Line("========================================");
         Line(failures == 0
             ? "RESULTADO: correcto (las funciones que requieren Minecraft se omiten si no está instalado)."
