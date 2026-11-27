@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Threading;
 using XdLauncher.Core;
 using XdLauncher.Models;
@@ -530,12 +531,15 @@ public sealed class MobileConnectState : ObservableObject, IAsyncDisposable
             await StartSessionAsync(BuildOptions(device), CancellationToken.None);
 
             // Configure the touch bridge and the key hook.
-            await _touch.ConfigureAsync(device.Serial);
+            if (!await _touch.ConfigureAsync(device.Serial))
+                NotificationRequested?.Invoke("No se pudo configurar el control táctil en el dispositivo.", true);
             _input ??= new InputMappingService(MobileInputCatalog.GetBindings(_settingsService.Settings.MobileConnect));
             _input.Touch = _touch;
             _input.TouchModeEnabled = _settingsService.Settings.MobileConnect.TouchMappingEnabled;
             _input.FullscreenRequested += () => ToggleFullscreen();
             _input.TouchModeToggleRequested += () => TouchModeEnabled = !TouchModeEnabled;
+            _input.LauncherWindow = LauncherHandle();
+            _input.TargetWindow = _session?.WindowHandle ?? IntPtr.Zero;
             _input.Start();
 
             Fps = 0;
@@ -768,8 +772,12 @@ public sealed class MobileConnectState : ObservableObject, IAsyncDisposable
                         StopSession();
                         Status = MobileConnectionStatus.Error;
                         StatusMessage = "Se perdió la conexión con el teléfono.";
-                        if (AutoReconnect)
+                        if (AutoReconnect && SelectedDevice is not null)
+                        {
+                            _missedPolls = 0;
                             NotificationRequested?.Invoke("Se perdió la conexión. Reconectando…", false);
+                            await PlayAsync();
+                        }
                     }
                 }
                 else
@@ -895,6 +903,12 @@ public sealed class MobileConnectState : ObservableObject, IAsyncDisposable
         DisconnectCommand.RaiseCanExecuteChanged();
         InstallToolsCommand.RaiseCanExecuteChanged();
         RefreshCommand.RaiseCanExecuteChanged();
+    }
+
+    private static IntPtr LauncherHandle()
+    {
+        var window = Application.Current?.MainWindow;
+        return window is null ? IntPtr.Zero : new WindowInteropHelper(window).Handle;
     }
 
     public async ValueTask DisposeAsync()
