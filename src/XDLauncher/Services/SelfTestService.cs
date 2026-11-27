@@ -799,6 +799,46 @@ public sealed class SelfTestService
         }
 
         Line(string.Empty);
+        Line("[23] Argumentos JVM por perfil");
+        try
+        {
+            var parsed = JavaService.ParseJvmArguments("-Xmx2G -Dfoo=\"bar baz\" -Dsimple=1");
+            if (parsed.Count != 3 || parsed[1] != "-Dfoo=bar baz" || parsed[2] != "-Dsimple=1")
+                throw new InvalidOperationException("El análisis de argumentos JVM no respeta las comillas.");
+            Pass("Argumentos JVM con valores entre comillas analizados correctamente.");
+        }
+        catch (Exception ex)
+        {
+            Fail("Error analizando argumentos JVM: " + ex.Message);
+            failures++;
+        }
+
+        Line(string.Empty);
+        Line("[24] Persistencia de argumentos JVM por perfil");
+        var jvmTemp = Path.Combine(Paths.CacheDirectory, "jvm-profile-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new JavaProfileStore(new JavaWorkspace(JavaWorkspaceKind.NoPremium, jvmTemp));
+            var profile = store.GetOrCreate("1.20.1");
+            profile.JvmArguments = "-Xmx2G -Dfoo=bar";
+            store.SaveProfile(profile);
+
+            var reloaded = new JavaProfileStore(new JavaWorkspace(JavaWorkspaceKind.NoPremium, jvmTemp));
+            if (!string.Equals(reloaded.Find("1.20.1")?.JvmArguments, "-Xmx2G -Dfoo=bar", StringComparison.Ordinal))
+                throw new InvalidOperationException("Los argumentos JVM no sobrevivieron al guardado del perfil.");
+            Pass("Argumentos JVM persistidos por perfil en workspace aislado.");
+        }
+        catch (Exception ex)
+        {
+            Fail("Error persistiendo argumentos JVM: " + ex.Message);
+            failures++;
+        }
+        finally
+        {
+            try { if (Directory.Exists(jvmTemp)) Directory.Delete(jvmTemp, true); } catch { }
+        }
+
+        Line(string.Empty);
         Line("========================================");
         Line(failures == 0
             ? "RESULTADO: correcto (las funciones que requieren Minecraft se omiten si no está instalado)."

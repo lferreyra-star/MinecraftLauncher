@@ -945,6 +945,41 @@ public sealed class JavaService
         }
     }
 
+    public static IReadOnlyList<string> ParseJvmArguments(string value)
+    {
+        var arguments = new List<string>();
+        var current = new StringBuilder();
+        var quote = '\0';
+        foreach (var character in value)
+        {
+            if (quote != '\0')
+            {
+                if (character == quote)
+                    quote = '\0';
+                else
+                    current.Append(character);
+            }
+            else if (character is '"' or '\'')
+            {
+                quote = character;
+            }
+            else if (char.IsWhiteSpace(character))
+            {
+                if (current.Length == 0)
+                    continue;
+                arguments.Add(current.ToString());
+                current.Clear();
+            }
+            else
+            {
+                current.Append(character);
+            }
+        }
+        if (current.Length > 0)
+            arguments.Add(current.ToString());
+        return arguments;
+    }
+
     private static string? ExtractSha1(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -1389,7 +1424,8 @@ public sealed class JavaService
 
     public async Task<JavaLaunchResult> LaunchAsync(string versionId, JavaSession session, int memoryMb,
         string? preferredJavaPath = null, IProgress<JavaInstallProgress>? progress = null,
-        CancellationToken cancellationToken = default, string? gameDirectoryOverride = null)
+        CancellationToken cancellationToken = default, string? gameDirectoryOverride = null,
+        string? extraJvmArguments = null)
     {
         var versionDirectory = Path.Combine(_workspace.VersionsDirectory, versionId);
         var jsonPath = Path.Combine(versionDirectory, versionId + ".json");
@@ -1548,6 +1584,11 @@ public sealed class JavaService
             "-Dminecraft.launcher.brand=XDLauncher",
             $"-Dminecraft.launcher.version={AppInfo.Version}"
         };
+        if (!string.IsNullOrWhiteSpace(extraJvmArguments))
+        {
+            foreach (var argument in ParseJvmArguments(extraJvmArguments))
+                jvmArguments.Add(argument);
+        }
         var gameArguments = new List<string>();
 
         if (root.TryGetProperty("arguments", out var arguments) &&

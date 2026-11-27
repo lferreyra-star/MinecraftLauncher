@@ -95,6 +95,7 @@ public sealed class JavaProfile
     public string ModLoader { get; set; } = JavaModLoaders.Vanilla;
     public string FabricLoaderVersion { get; set; } = string.Empty;
     public string LoaderVersion { get; set; } = string.Empty;
+    public string JvmArguments { get; set; } = string.Empty;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.Now;
     public DateTimeOffset? LastPlayedAt { get; set; }
 }

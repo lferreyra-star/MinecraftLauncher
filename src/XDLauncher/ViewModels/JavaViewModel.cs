@@ -108,6 +108,7 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
         ResetGameFolderCommand = new RelayCommand(() => GameDirectory = string.Empty);
         OpenWorkspaceFolderCommand = new RelayCommand(() => FileOps.OpenFolder(ActiveWorkspace.Root));
         OpenProfileModsCommand = new RelayCommand(OpenProfileMods);
+        DuplicateProfileCommand = new RelayCommand(DuplicateProfile, () => SelectedVersion is not null && !IsBusy);
         OpenProfileSavesCommand = new RelayCommand(OpenProfileSaves);
         OpenWorkspaceLogsCommand = new RelayCommand(() => FileOps.OpenFolder(ActiveWorkspace.LogsDirectory));
         ModDownloadCommand = new AsyncRelayCommand<JavaVersionEntry>(ModDownloadAsync,
@@ -148,6 +149,7 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
     public RelayCommand ResetGameFolderCommand { get; }
     public RelayCommand OpenWorkspaceFolderCommand { get; }
     public RelayCommand OpenProfileModsCommand { get; }
+    public RelayCommand DuplicateProfileCommand { get; }
     public RelayCommand OpenProfileSavesCommand { get; }
     public RelayCommand OpenWorkspaceLogsCommand { get; }
     public AsyncRelayCommand<JavaVersionEntry> ModDownloadCommand { get; }
@@ -452,6 +454,22 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
     }
 
     public string MemoryLabel => $"{MemoryMb} MB · {MemoryMb / 1024d:0.#} GB";
+
+    public string JvmArguments
+    {
+        get => ActiveProfile?.JvmArguments ?? string.Empty;
+        set
+        {
+            var profile = ActiveProfile;
+            var arguments = value ?? string.Empty;
+            if (profile is null || profile.JvmArguments == arguments)
+                return;
+            profile.JvmArguments = arguments;
+            ActiveStore.SaveProfile(profile);
+            OnPropertyChanged();
+            NotifySelection();
+        }
+    }
 
     public string PlayerName
     {
@@ -1071,7 +1089,8 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
                 NullIfEmpty(profile.JavaPath ?? string.Empty),
                 progress,
                 _operationCts.Token,
-                gameDirectory);
+                gameDirectory,
+                profile.JvmArguments);
 
             launched = result.Success;
             StatusMessage = result.Message;
@@ -1358,6 +1377,7 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(PrimaryActionLabel));
         OnPropertyChanged(nameof(MemoryMb));
         OnPropertyChanged(nameof(MemoryLabel));
+        OnPropertyChanged(nameof(JvmArguments));
         OnPropertyChanged(nameof(PlayerName));
         OnPropertyChanged(nameof(JavaPath));
         OnPropertyChanged(nameof(JavaPathHint));
@@ -1383,6 +1403,7 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
         CloseGameCommand.RaiseCanExecuteChanged();
         InstallFabricCommand.RaiseCanExecuteChanged();
         InstallLoaderCommand.RaiseCanExecuteChanged();
+        DuplicateProfileCommand.RaiseCanExecuteChanged();
         DetectJavaCommand.RaiseCanExecuteChanged();
         OnPropertyChanged(nameof(CanLaunch));
         OnPropertyChanged(nameof(LaunchHint));
@@ -1460,6 +1481,42 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
         var folder = _dialogs.PickFolder("Selecciona la carpeta de partidas");
         if (folder is not null)
             GameDirectory = folder;
+    }
+
+    private void DuplicateProfile()
+    {
+        var source = SelectedVersion;
+        var sourceProfile = source is null ? null : ActiveStore.Find(source.Id);
+        if (sourceProfile is null)
+        {
+            ToastHub.Warning("Selecciona una versión con perfil para duplicar.");
+            return;
+        }
+
+        var targetId = _dialogs.Prompt("Duplicar perfil", "ID de la versión de destino", source!.Id,
+            "El perfil se copiará a esa versión. Debe existir en el manifiesto oficial.");
+        if (string.IsNullOrWhiteSpace(targetId) ||
+            string.Equals(targetId, source.Id, StringComparison.OrdinalIgnoreCase))
+            return;
+        if (!_all.Any(version => version.Id.Equals(targetId, StringComparison.OrdinalIgnoreCase)))
+        {
+            ToastHub.Error($"La versión {targetId} no existe en el manifiesto oficial.");
+            return;
+        }
+
+        var target = ActiveStore.GetOrCreate(targetId);
+        target.PlayerName = sourceProfile.PlayerName;
+        target.MemoryMb = sourceProfile.MemoryMb;
+        target.JavaPath = sourceProfile.JavaPath;
+        target.GameDirectory = sourceProfile.GameDirectory;
+        target.ModLoader = sourceProfile.ModLoader;
+        target.FabricLoaderVersion = sourceProfile.FabricLoaderVersion;
+        target.LoaderVersion = sourceProfile.LoaderVersion;
+        target.JvmArguments = sourceProfile.JvmArguments;
+        ActiveStore.SaveProfile(target);
+
+        ToastHub.Success($"Perfil copiado a {targetId}. Revisa la versión del cargador antes de jugar.");
+        RefreshView();
     }
 
     private void OpenProfileMods()

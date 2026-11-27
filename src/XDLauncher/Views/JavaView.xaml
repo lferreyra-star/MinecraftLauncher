@@ -315,6 +315,14 @@
                             </Grid>
                         </Grid>
 
+                        <TextBlock Text="ARGUMENTOS JVM" Style="{StaticResource StatLabel}" Margin="0,12,0,0" />
+                        <TextBox Style="{StaticResource InputTextBox}" Height="36" Margin="0,6,0,0"
+                                 Text="{Binding JvmArguments, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="Argumentos extra para Java, antes de la clase principal del juego"
+                                 AutomationProperties.Name="Argumentos JVM" />
+                        <Button Content="DUPLICAR PERFIL" Style="{StaticResource LaunchSecondaryButton}" Margin="0,8,0,0"
+                                Command="{Binding DuplicateProfileCommand}" />
+
                         <Button Style="{StaticResource LaunchPlayButton}" Content="JUGAR"
                                 Command="{Binding PrimaryCommand}" Margin="0,20,0,0" />
                         <Button Style="{StaticResource LaunchSecondaryButton}" Content="Detectar Java"
@@ -325,7 +333,7 @@
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                     <TextBlock Text="MODLOADER" Style="{StaticResource StatLabel}" />
-                                     <TextBlock Grid.Column="1" Text="FABRIC" Style="{StaticResource Caption}" FontSize="9" />
+                                     <TextBlock Grid.Column="1" Text="POR PERFIL" Style="{StaticResource Caption}" FontSize="9" />
                                  </Grid>
                                  <ComboBox ItemsSource="{Binding ModLoaderOptions}" SelectedItem="{Binding ModLoader}" Margin="0,8,0,0" />
                                  <Button Content="INSTALAR CARGADOR" Style="{StaticResource LaunchSecondaryButton}" Margin="0,8,0,0"

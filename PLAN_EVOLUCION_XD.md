@@ -22,7 +22,7 @@
 - Diagnóstico: LogService con rotación, manejadores globales de excepciones, `--selftest`.
 
 ### INCOMPLETO
-- Gestión de perfiles Java: falta duplicar perfiles y exponer argumentos JVM por perfil (los loaders ya están completos y probados).
+- Gestión de perfiles Java: todos los campos principales editables (memoria, Java, directorio, loader y argumentos JVM), duplicado de perfiles y persistencia aislada verificada.
 - Perfiles Java: falta duplicar perfiles, argumentos JVM por perfil y selector de workspace enlazado.
 - Bedrock: sin toggle de complementos, administrador de mundos ni copias de seguridad; la comprobación de versión es heurística.
 - Mobile: auto-reconexión cosmética, mapeo táctil sin foco real, calibración con letterbox imprecisa.
@@ -52,6 +52,14 @@
 Cada entrega: analizar → listar archivos → implementar → compilar → ejecutar `--selftest` → verificar regresiones → documentar.
 
 ## Registro de cambios
+
+### Fase 2, entrega 3 — Perfiles JVM
+- `Services/JavaWorkspace.cs`: `JvmArguments` en `JavaProfile`, persistido con el resto del perfil.
+- `Services/JavaService.cs`: `LaunchAsync` acepta argumentos JVM extra y `ParseJvmArguments` los tokeniza respetando comillas; se pasan mediante `ArgumentList` (sin shell).
+- `ViewModels/JavaViewModel.cs`: propiedad `JvmArguments`, comando `DuplicateProfileCommand` (copia de configuración a otra versión del manifiesto) y notificación de estado.
+- `Views/JavaView.xaml`: campo de argumentos JVM, botón "DUPLICAR PERFIL" y etiqueta de loader "POR PERFIL".
+- `Services/SelfTestService.cs`: pruebas [23] (tokenización con comillas) y [24] (persistencia en workspace aislado).
+- Verificación: build 0 errores; `--selftest` correcto con 24 comprobaciones.
 
 ### Fase 2, entrega 2 — NeoForge y Quilt reales
 - `Services/LoaderInstallerService.cs`: resolvedores oficiales de NeoForge (Maven metadata + versión recomendada por MC) y Quilt (meta API + perfil).
