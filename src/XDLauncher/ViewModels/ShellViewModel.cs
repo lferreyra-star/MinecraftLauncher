@@ -61,6 +61,7 @@ public sealed class ShellViewModel : ObservableObject
         Home.JavaPage = Java;
         Mods = new ModsCenterViewModel(Java, dialogs);
         Mods.OpenJavaRequested += () => Navigate("java");
+        JavaResources = new JavaResourcesViewModel(Java, dialogs);
         Java.OpenModsRequested += () => Navigate("mods");
         SettingsPage = new SettingsViewModel(Settings, Profile, account);
         ProfilePage = new ProfilePageViewModel(Profile, Settings, SettingsPage, account, () => Navigate("settings"));
@@ -110,6 +111,11 @@ public sealed class ShellViewModel : ObservableObject
             },
             new NavigationItem
             {
+                Key = "resources", Title = "Recursos Java", Glyph = "", Group = "Biblioteca",
+                Subtitle = "Packs, shaders, mundos y copias", Page = JavaResources
+            },
+            new NavigationItem
+            {
                 Key = "downloads", Title = "Descargas", Glyph = "", Group = "Biblioteca",
                 Subtitle = "Descarga Minecraft y herramientas", Page = Downloads
             },
@@ -125,7 +131,7 @@ public sealed class ShellViewModel : ObservableObject
             }
         ];
 
-        var quickKeys = new[] { "home", "java", "bedrock", "versions", "mods", "downloads", "settings" };
+        var quickKeys = new[] { "home", "java", "bedrock", "versions", "mods", "resources", "downloads", "settings" };
         QuickNavigation = Navigation.Where(item => quickKeys.Contains(item.Key)).ToList();
         _currentNavigation = Navigation[0];
         Toasts = [];
@@ -205,6 +211,7 @@ public sealed class ShellViewModel : ObservableObject
     public VersionsViewModel Versions { get; }
     public AddonsViewModel Addons { get; }
     public ModsCenterViewModel Mods { get; }
+    public JavaResourcesViewModel JavaResources { get; }
     public DownloadViewModel Downloads { get; }
     public JavaViewModel Java { get; }
     public SettingsViewModel SettingsPage { get; }

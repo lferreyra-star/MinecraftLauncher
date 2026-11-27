@@ -11,7 +11,7 @@
 ## Inventario de funcionalidades
 
 ### FUNCIONANDO
-- Java: manifiesto oficial Mojang, instalación de versiones con verificación SHA-1, librerías/natives, Fabric, Forge, NeoForge y Quilt (instaladores/perfiles oficiales ejecutados, versión derivada y argumentos heredados), lanzamiento real, workspaces Premium/No-Premium aislados, perfiles persistentes.
+- Java: manifiesto oficial Mojang, instalación de versiones con verificación SHA-1, librerías/natives, Fabric, Forge, NeoForge y Quilt (instaladores/perfiles oficiales ejecutados, versión derivada y argumentos heredados), lanzamiento real, workspaces Premium/No-Premium aislados, perfiles persistentes, gestor de resource packs/shaders/datapacks/mundos con backups y restauración.
 - Mods: cliente Modrinth real, búsqueda paginada, instalación con hash, dependencias obligatorias, activar/desactivar, actualización, biblioteca por perfil, modpacks `.mrpack`.
 - Bedrock: detección mediante PackageManager, verificación de componentes, lanzamiento COM con respaldo de shell, importación y eliminación de complementos.
 - Mobile Connect: enumeración ADB, conexión/pairing Wi-Fi, captura de pantalla, scrcpy real, inyección táctil, inicialización y cierre conectados al ciclo de vida.
@@ -32,7 +32,7 @@
 - Pruebas: `--selftest` son pruebas de integración con servicios reales; no hay proyecto de pruebas unitarias.
 
 ### NO IMPLEMENTADO
-- CurseForge, shaders/datapacks/mundos/backups de Java, transferencia de archivos e instalación APK en móvil.
+- CurseForge, transferencia de archivos e instalación APK en móvil.
 - Compra/instalación desde Microsoft Store (los botones abren la URI de la Store).
 - XD Profile, XD Modpacks, XD Servers, XD Performance, XD Themes como módulos propios.
 - Métricas de rendimiento y rollback de actualizaciones.
@@ -52,6 +52,15 @@
 Cada entrega: analizar → listar archivos → implementar → compilar → ejecutar `--selftest` → verificar regresiones → documentar.
 
 ## Registro de cambios
+
+### Fase 2, entrega 4 — Recursos Java
+- `Services/JavaWorkspace.cs`: directorio `backups` por workspace.
+- `Services/JavaResourceService.cs`: inventario real de resource packs, shaders, datapacks y mundos; backup ZIP de mundos; restauración con validación de rutas; importación de packs desde ZIP.
+- `Services/DialogService.cs`: selector de archivos ZIP.
+- `ViewModels/JavaResourcesViewModel.cs`, `Views/JavaResourcesView.xaml(.cs)`: gestor de recursos con filtro, importación, backup, restauración y apertura de carpeta; carga diferida al abrir la vista.
+- `App.xaml` + `ShellViewModel.cs`: nueva sección "Recursos Java" en navegación y accesos rápidos.
+- `Services/SelfTestService.cs`: prueba [25] real con pack, mundo, datapack, copia y restauración en workspace temporal.
+- Verificación: build 0 errores; `--selftest` correcto con 25 comprobaciones.
 
 ### Fase 2, entrega 3 — Perfiles JVM
 - `Services/JavaWorkspace.cs`: `JvmArguments` en `JavaProfile`, persistido con el resto del perfil.

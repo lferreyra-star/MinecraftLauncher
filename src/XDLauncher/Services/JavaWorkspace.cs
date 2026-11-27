@@ -33,6 +33,7 @@ public sealed class JavaWorkspace
     public string RuntimesDirectory => Path.Combine(Root, "runtimes");
     public string GamesDirectory => Path.Combine(Root, "games");
     public string LogsDirectory => Path.Combine(Root, "logs");
+    public string BackupsDirectory => Path.Combine(Root, "backups");
     public string ProfilesFile => Path.Combine(Root, "profiles.json");
     public string ConfigFile => Path.Combine(Root, "workspace.json");
     public string CacheManifestFile => Path.Combine(Root, "java-manifest.json");
@@ -72,6 +73,7 @@ public sealed class JavaWorkspace
         Directory.CreateDirectory(RuntimesDirectory);
         Directory.CreateDirectory(GamesDirectory);
         Directory.CreateDirectory(LogsDirectory);
+        Directory.CreateDirectory(BackupsDirectory);
         Directory.CreateDirectory(DefaultGameDirectory);
     }
 

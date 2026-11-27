@@ -839,6 +839,55 @@ public sealed class SelfTestService
         }
 
         Line(string.Empty);
+        Line("[25] Recursos Java y copias de seguridad");
+        var resourceTemp = Path.Combine(Paths.CacheDirectory, "resources-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var workspace = new JavaWorkspace(JavaWorkspaceKind.NoPremium, resourceTemp);
+            workspace.EnsureDirectories();
+            var profile = new JavaProfile { VersionId = "1.20.1" };
+            workspace.EnsureProfileDirectories(profile);
+            var gameDirectory = workspace.GetGameDirectory(profile);
+
+            var packDirectory = Path.Combine(gameDirectory, "resourcepacks");
+            Directory.CreateDirectory(packDirectory);
+            File.WriteAllText(Path.Combine(packDirectory, "pack.zip"), "contenido de prueba");
+
+            var worldDirectory = Path.Combine(gameDirectory, "saves", "Mundo prueba");
+            var dataPacks = Path.Combine(worldDirectory, "datapacks");
+            Directory.CreateDirectory(dataPacks);
+            File.WriteAllText(Path.Combine(worldDirectory, "level.dat"), "datos");
+            File.WriteAllText(Path.Combine(dataPacks, "pack.zip"), "datapack");
+
+            var service = new JavaResourceService();
+            var resources = service.List(workspace, profile);
+            if (!resources.Any(item => item.Kind == JavaResourceService.ResourcePack) ||
+                !resources.Any(item => item.Kind == JavaResourceService.World) ||
+                !resources.Any(item => item.Kind == JavaResourceService.DataPack))
+                throw new InvalidOperationException("El inventario de recursos no detectó todos los tipos.");
+
+            var world = resources.First(item => item.Kind == JavaResourceService.World);
+            var backup = service.BackupWorld(workspace, profile, world);
+            if (!File.Exists(backup) || new FileInfo(backup).Length == 0)
+                throw new InvalidOperationException("La copia de seguridad del mundo no se creó.");
+
+            service.RestoreWorldBackup(workspace, profile, backup, "Mundo restaurado");
+            if (!File.Exists(Path.Combine(gameDirectory, "saves", "Mundo restaurado", "level.dat")))
+                throw new InvalidOperationException("La restauración no recuperó el mundo.");
+
+            Pass("Recursos listados, mundo copiado y restaurado en workspace aislado.");
+        }
+        catch (Exception ex)
+        {
+            Fail("Error probando recursos Java: " + ex.Message);
+            failures++;
+        }
+        finally
+        {
+            try { if (Directory.Exists(resourceTemp)) Directory.Delete(resourceTemp, true); } catch { }
+        }
+
+        Line(string.Empty);
         Line("========================================");
         Line(failures == 0
             ? "RESULTADO: correcto (las funciones que requieren Minecraft se omiten si no está instalado)."

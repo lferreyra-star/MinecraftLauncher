@@ -75,6 +75,18 @@ public sealed class DialogService
         return dialog.ShowDialog(GetOwner()) == true ? dialog.FileNames : null;
     }
 
+    public IReadOnlyList<string>? PickZipFiles()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Selecciona archivos .zip",
+            Filter = "Archivos ZIP|*.zip|Todos los archivos|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        return dialog.ShowDialog(GetOwner()) == true ? dialog.FileNames : null;
+    }
+
     public void ShowVerification(Models.VerificationReport report)
     {
         var dialog = new VerificationDialog(report) { Owner = GetOwner() };
