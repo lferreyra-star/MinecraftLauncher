@@ -10,6 +10,8 @@ public sealed class MinecraftDownloadService : ObservableObject
 {
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromMinutes(30) };
     private readonly Dictionary<string, CancellationTokenSource> _activeDownloads = new();
+    private readonly HashSet<string> _pausedDownloads = new(StringComparer.OrdinalIgnoreCase);
+    private readonly object _downloadGate = new();
     private readonly ObservableCollection<DownloadItem> _items = [];
 
     public MinecraftDownloadService()
@@ -124,7 +126,7 @@ public sealed class MinecraftDownloadService : ObservableObject
 
             if (linked.Token.IsCancellationRequested)
             {
-                item.MarkCancelled();
+                if (IsPaused(item.Key)) item.MarkPaused(); else item.MarkCancelled();
                 return;
             }
 
@@ -133,7 +135,7 @@ public sealed class MinecraftDownloadService : ObservableObject
         }
         catch (OperationCanceledException)
         {
-            item.MarkCancelled();
+            if (IsPaused(item.Key)) item.MarkPaused(); else item.MarkCancelled();
         }
         catch (Exception ex)
         {
@@ -173,7 +175,7 @@ public sealed class MinecraftDownloadService : ObservableObject
             var (ok, message) = await scrcpy.InstallLatestAsync(reporter, linked.Token);
             if (linked.Token.IsCancellationRequested)
             {
-                item.MarkCancelled();
+                if (IsPaused(item.Key)) item.MarkPaused(); else item.MarkCancelled();
                 return;
             }
 
@@ -190,7 +192,7 @@ public sealed class MinecraftDownloadService : ObservableObject
         }
         catch (OperationCanceledException)
         {
-            item.MarkCancelled();
+            if (IsPaused(item.Key)) item.MarkPaused(); else item.MarkCancelled();
         }
         catch (Exception ex)
         {
@@ -203,6 +205,36 @@ public sealed class MinecraftDownloadService : ObservableObject
             cts.Dispose();
             OnPropertyChanged(nameof(IsAnyDownloading));
         }
+    }
+
+    private bool IsPaused(string key)
+    {
+        lock (_downloadGate)
+            return _pausedDownloads.Remove(key);
+    }
+
+    public Task PauseDownloadAsync(DownloadItem item)
+    {
+        if (item.State != DownloadState.Downloading)
+            return Task.CompletedTask;
+        if (_activeDownloads.TryGetValue(item.Key, out var cts))
+        {
+            lock (_downloadGate)
+                _pausedDownloads.Add(item.Key);
+            cts.Cancel();
+            item.StatusMessage = "Pausando descarga…";
+        }
+        return Task.CompletedTask;
+    }
+
+    public Task ResumeDownloadAsync(DownloadItem item)
+    {
+        if (item.State != DownloadState.Paused)
+            return Task.CompletedTask;
+        lock (_downloadGate)
+            _pausedDownloads.Remove(item.Key);
+        item.SetState(DownloadState.Queued);
+        return StartDownloadAsync(item);
     }
 
     public Task CancelDownloadAsync(DownloadItem item)

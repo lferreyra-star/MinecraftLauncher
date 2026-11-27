@@ -993,6 +993,42 @@ public sealed class SelfTestService
         }
 
         Line(string.Empty);
+        Line("[29] Progreso, velocidad y pausa de descargas");
+        try
+        {
+            var item = new DownloadItem
+            {
+                Key = "prueba",
+                Title = "Descarga de prueba",
+                Description = "Prueba determinista del gestor de descargas.",
+                DownloadUrl = "https://example.invalid/file",
+                StoreUrl = string.Empty,
+                FileName = "file.bin",
+                Category = "Herramientas",
+                IconGlyph = "\uE896"
+            };
+            item.UpdateProgress(100_000, 1_000_000);
+            await Task.Delay(80, cancellationToken);
+            item.UpdateProgress(200_000, 1_000_000);
+            if (item.BytesPerSecond <= 0 || item.Eta is null)
+                throw new InvalidOperationException("No se calculó velocidad y tiempo estimado.");
+            if (!item.CanPause)
+                throw new InvalidOperationException("La descarga activa no se puede pausar.");
+            item.MarkPaused();
+            if (!item.CanResume || item.StateLabel != "Pausado")
+                throw new InvalidOperationException("La descarga pausada no se puede reanudar.");
+            item.Reset();
+            if (item.BytesPerSecond != 0 || item.Eta is not null || item.State != DownloadState.Idle)
+                throw new InvalidOperationException("Reiniciar no limpió el estado de la descarga.");
+            Pass("Velocidad, ETA, pausa y reanudación verificadas.");
+        }
+        catch (Exception ex)
+        {
+            Fail("Error probando descargas: " + ex.Message);
+            failures++;
+        }
+
+        Line(string.Empty);
         Line("========================================");
         Line(failures == 0
             ? "RESULTADO: correcto (las funciones que requieren Minecraft se omiten si no está instalado)."

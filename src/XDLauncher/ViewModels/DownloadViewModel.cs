@@ -25,6 +25,10 @@ public sealed class DownloadViewModel : ObservableObject
             item => item is not null && item.CanDownload, OnError);
         cancelDownloadCommand = new AsyncRelayCommand<DownloadItem>(CancelDownloadAsync,
             item => item is not null && item.CanCancel, OnError);
+        pauseDownloadCommand = new AsyncRelayCommand<DownloadItem>(PauseDownloadAsync,
+            item => item is not null && item.CanPause, OnError);
+        resumeDownloadCommand = new AsyncRelayCommand<DownloadItem>(ResumeDownloadAsync,
+            item => item is not null && item.CanResume, OnError);
         retryDownloadCommand = new RelayCommand<DownloadItem>(RetryDownload,
             item => item is not null && item.State is DownloadState.Failed or DownloadState.Cancelled);
         openStoreCommand = new RelayCommand<DownloadItem>(OpenStore,
@@ -43,6 +47,8 @@ public sealed class DownloadViewModel : ObservableObject
 
     private readonly AsyncRelayCommand<DownloadItem>? startDownloadCommand;
     private readonly AsyncRelayCommand<DownloadItem>? cancelDownloadCommand;
+    private readonly AsyncRelayCommand<DownloadItem>? pauseDownloadCommand;
+    private readonly AsyncRelayCommand<DownloadItem>? resumeDownloadCommand;
     private readonly RelayCommand<DownloadItem>? retryDownloadCommand;
     private readonly RelayCommand<DownloadItem>? openStoreCommand;
     private readonly RelayCommand<DownloadItem>? openFileCommand;
@@ -51,6 +57,8 @@ public sealed class DownloadViewModel : ObservableObject
 
     public AsyncRelayCommand<DownloadItem> StartDownloadCommand => startDownloadCommand!;
     public AsyncRelayCommand<DownloadItem> CancelDownloadCommand => cancelDownloadCommand!;
+    public AsyncRelayCommand<DownloadItem> PauseDownloadCommand => pauseDownloadCommand!;
+    public AsyncRelayCommand<DownloadItem> ResumeDownloadCommand => resumeDownloadCommand!;
     public RelayCommand<DownloadItem> RetryDownloadCommand => retryDownloadCommand!;
     public RelayCommand<DownloadItem> OpenStoreCommand => openStoreCommand!;
     public RelayCommand<DownloadItem> OpenFileCommand => openFileCommand!;
@@ -145,6 +153,22 @@ public sealed class DownloadViewModel : ObservableObject
         NotifyStats();
     }
 
+    private async Task PauseDownloadAsync(DownloadItem? item)
+    {
+        if (item is null)
+            return;
+        await _downloads.PauseDownloadAsync(item);
+        NotifyStats();
+    }
+
+    private async Task ResumeDownloadAsync(DownloadItem? item)
+    {
+        if (item is null)
+            return;
+        await _downloads.ResumeDownloadAsync(item);
+        NotifyStats();
+    }
+
     private void RetryDownload(DownloadItem? item)
     {
         if (item is null)
@@ -208,6 +232,8 @@ public sealed class DownloadViewModel : ObservableObject
     {
         StartDownloadCommand.RaiseCanExecuteChanged();
         CancelDownloadCommand.RaiseCanExecuteChanged();
+        PauseDownloadCommand.RaiseCanExecuteChanged();
+        ResumeDownloadCommand.RaiseCanExecuteChanged();
         RetryDownloadCommand.RaiseCanExecuteChanged();
         OpenStoreCommand.RaiseCanExecuteChanged();
         OpenFileCommand.RaiseCanExecuteChanged();

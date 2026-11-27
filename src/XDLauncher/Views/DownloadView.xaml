@@ -84,6 +84,8 @@
                                                  Value="{Binding ProgressPercent, Mode=OneWay}" Height="6" Margin="10,0,0,0" Width="160"
                                                  Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource ProgressTrackBrush}" />
                                     <TextBlock Text="{Binding ProgressText}" Style="{StaticResource Caption}" Margin="6,0,0,0" />
+                                    <TextBlock Text="{Binding SpeedLabel}" Style="{StaticResource Caption}" Margin="6,0,0,0" />
+                                    <TextBlock Text="{Binding EtaLabel}" Style="{StaticResource Caption}" Margin="4,0,0,0" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
                                     <Button Content="Descargar" Style="{StaticResource PrimaryButton}" Padding="10,7" FontSize="11" Margin="0,0,6,0"
@@ -98,6 +100,14 @@
                                             Command="{Binding DataContext.CancelDownloadCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                             CommandParameter="{Binding}"
                                             Visibility="{Binding CanCancel, Converter={StaticResource BoolToVisibility}}" />
+                                    <Button Content="Pausar" Style="{StaticResource SecondaryButton}" Padding="8,7" FontSize="11" Margin="0,0,6,0"
+                                            Command="{Binding DataContext.PauseDownloadCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}"
+                                            Visibility="{Binding CanPause, Converter={StaticResource BoolToVisibility}}" />
+                                    <Button Content="Reanudar" Style="{StaticResource SecondaryButton}" Padding="8,7" FontSize="11" Margin="0,0,6,0"
+                                            Command="{Binding DataContext.ResumeDownloadCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}"
+                                            Visibility="{Binding CanResume, Converter={StaticResource BoolToVisibility}}" />
                                     <Button Content="Reintentar" Style="{StaticResource GhostButton}" Padding="8,7" FontSize="11" Margin="0,0,6,0"
                                             Command="{Binding DataContext.RetryDownloadCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                             CommandParameter="{Binding}"

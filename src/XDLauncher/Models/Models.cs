@@ -268,6 +268,10 @@ public sealed class DownloadItem : ObservableObject
     private string _statusMessage = "Listo para descargar";
     private double _progressPercent;
     private bool _isIndeterminate;
+    private double _bytesPerSecond;
+    private TimeSpan? _eta;
+    private long _lastBytes;
+    private DateTime _lastProgressTime = DateTime.MinValue;
 
     public required string Key { get; init; }
     public required string Title { get; init; }
@@ -289,12 +293,38 @@ public sealed class DownloadItem : ObservableObject
             {
                 OnPropertyChanged(nameof(CanDownload));
                 OnPropertyChanged(nameof(CanCancel));
+                OnPropertyChanged(nameof(CanPause));
+                OnPropertyChanged(nameof(CanResume));
                 OnPropertyChanged(nameof(StateLabel));
             }
         }
     }
-    public bool CanDownload => State is DownloadState.Idle or DownloadState.Failed or DownloadState.Cancelled;
+    public bool CanDownload => State is DownloadState.Idle or DownloadState.Failed or DownloadState.Cancelled or DownloadState.Paused;
     public bool CanCancel => State == DownloadState.Downloading || State == DownloadState.Queued;
+    public bool CanPause => State == DownloadState.Downloading;
+    public bool CanResume => State == DownloadState.Paused;
+
+    public double BytesPerSecond
+    {
+        get => _bytesPerSecond;
+        private set => SetProperty(ref _bytesPerSecond, value);
+    }
+
+    public TimeSpan? Eta
+    {
+        get => _eta;
+        private set => SetProperty(ref _eta, value);
+    }
+
+    public string SpeedLabel => BytesPerSecond <= 0
+        ? string.Empty
+        : BytesPerSecond >= 1024 * 1024
+            ? $"{BytesPerSecond / 1024 / 1024:0.0} MB/s"
+            : $"{BytesPerSecond / 1024:0} KB/s";
+
+    public string EtaLabel => Eta is { } eta && eta.TotalSeconds > 0
+        ? $"~{eta:hh\\:mm\\:ss}"
+        : string.Empty;
     public bool CanOpenStore => !string.IsNullOrWhiteSpace(StoreUrl);
     public bool IsMinecraft => Category.Equals("Minecraft", StringComparison.OrdinalIgnoreCase);
     public string CategoryLabel => Category;
@@ -375,6 +405,26 @@ public sealed class DownloadItem : ObservableObject
 
     public void UpdateProgress(long bytesReceived, long? totalBytes)
     {
+        var now = DateTime.UtcNow;
+        if (_lastProgressTime != DateTime.MinValue)
+        {
+            var seconds = (now - _lastProgressTime).TotalSeconds;
+            if (seconds > 0.05 && bytesReceived >= _lastBytes)
+            {
+                BytesPerSecond = (bytesReceived - _lastBytes) / seconds;
+                Eta = totalBytes is > 0 && BytesPerSecond > 0
+                    ? TimeSpan.FromSeconds((totalBytes.Value - bytesReceived) / BytesPerSecond)
+                    : null;
+                _lastBytes = bytesReceived;
+                _lastProgressTime = now;
+            }
+        }
+        else
+        {
+            _lastBytes = bytesReceived;
+            _lastProgressTime = now;
+        }
+
         BytesReceived = bytesReceived;
         TotalBytes = totalBytes;
         ProgressPercent = Percent is { } p ? p : 0;
@@ -382,6 +432,15 @@ public sealed class DownloadItem : ObservableObject
         if (State != DownloadState.Downloading)
             SetState(DownloadState.Downloading);
         StatusMessage = $"Descargando {Title}…";
+        OnPropertyChanged(nameof(ProgressText));
+        OnPropertyChanged(nameof(SpeedLabel));
+        OnPropertyChanged(nameof(EtaLabel));
+    }
+
+    public void MarkPaused()
+    {
+        SetState(DownloadState.Paused);
+        StatusMessage = "Descarga pausada. Puede reanudarse desde el mismo archivo parcial.";
         OnPropertyChanged(nameof(ProgressText));
     }
 
@@ -430,8 +489,14 @@ public sealed class DownloadItem : ObservableObject
         TotalBytes = null;
         ProgressPercent = 0;
         IsIndeterminate = false;
+        BytesPerSecond = 0;
+        Eta = null;
+        _lastBytes = 0;
+        _lastProgressTime = DateTime.MinValue;
         SetState(DownloadState.Idle);
         StatusMessage = "Listo para descargar";
         OnPropertyChanged(nameof(ProgressText));
+        OnPropertyChanged(nameof(SpeedLabel));
+        OnPropertyChanged(nameof(EtaLabel));
     }
 }

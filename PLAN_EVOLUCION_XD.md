@@ -15,7 +15,7 @@
 - Mods: cliente Modrinth real, búsqueda paginada, instalación con hash, dependencias obligatorias, activar/desactivar, actualización, biblioteca por perfil, modpacks `.mrpack`.
 - Bedrock: detección mediante PackageManager, verificación de componentes, lanzamiento COM con respaldo de shell, importación, eliminación, activación y desactivación de complementos, inventario de mundos con copias ZIP y restauración.
 - Mobile Connect: enumeración ADB, conexión/pairing Wi-Fi, captura de pantalla, scrcpy real, inyección táctil con foco real, reconexión automática, transferencia de archivos por `adb push/pull`, inicialización y cierre conectados al ciclo de vida.
-- Descargas: reanudación por rangos HTTP, reintentos con retroceso, descarga atómica, errores tipificados.
+- Descargas: reanudación por rangos HTTP, pausa y reanudación desde la UI, velocidad y ETA reales, reintentos con retroceso, descarga atómica, errores tipificados.
 - Actualizaciones: comprobación GitHub, extracción del SHA-256, descarga verificada e instalador silencioso.
 - Autenticación: cuenta XD (Firebase), flujo Google con puente loopback y nonce, DPAPI, handoff `xdlauncher://`.
 - Interfaz: 10 temas, acentos, fondos, animaciones, navegación, toasts globales, persistencia atómica de ajustes.
@@ -26,7 +26,7 @@
 - Perfiles Java: falta duplicar perfiles, argumentos JVM por perfil y selector de workspace enlazado.
 - Bedrock: la comprobación de versión es heurística (los complementos ya pueden activarse y desactivarse).
 - Mobile: calibración con letterbox imprecisa e instalación de APK no implementada.
-- Descargas: sin pausa real, ETA ni velocidad en la interfaz; sin cola concurrente.
+- Descargas: sin cola concurrente limitada; la verificación SHA-256 sigue limitada a updates y scrcpy.
 - Actualizaciones: sin ajustes de UI, reintento ni recuperación/rollback.
 - Autenticación: la pila Microsoft no es alcanzable desde la UI; la renovación de token no tiene temporizador.
 - Pruebas: `--selftest` son pruebas de integración con servicios reales; no hay proyecto de pruebas unitarias.
@@ -52,6 +52,13 @@
 Cada entrega: analizar → listar archivos → implementar → compilar → ejecutar `--selftest` → verificar regresiones → documentar.
 
 ## Registro de cambios
+
+### Fase 6, entrega 1 — Pausa, reanudación y ETA
+- `Models/Models.cs` (`DownloadItem`): cálculo real de velocidad y ETA, `MarkPaused`, botones `CanPause`/`CanResume` y limpieza en `Reset`.
+- `Services/MinecraftDownloadService.cs`: pausa mediante cancelación controlada, reanudación desde el archivo `.part` y distinción entre cancelar y pausar.
+- `ViewModels/DownloadViewModel.cs` + `Views/DownloadView.xaml`: comandos Pausar/Reanudar y visualización de velocidad y tiempo estimado.
+- `Services/SelfTestService.cs`: prueba [29] de velocidad, ETA, pausa y reinicio.
+- Verificación: build 0 errores; `--selftest` correcto con 29 comprobaciones.
 
 ### Fase 4, entrega 2 — Transferencia de archivos
 - `Services/AdbService.cs`: `PushAsync` y `PullAsync` reales con `adb push/pull`, tiempo de espera y citado seguro de rutas.
