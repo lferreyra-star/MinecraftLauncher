@@ -43,6 +43,14 @@ public partial class App : Application
             return;
         }
 
+        if (e.Args.Any(arg => arg.Equals("--loaders-test", StringComparison.OrdinalIgnoreCase)))
+        {
+            TryAttachToParentConsole();
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            Shutdown(await new SelfTestService().RunOtherLoadersIntegrationAsync());
+            return;
+        }
+
 
 
         SessionHandoff.RegisterProtocol();

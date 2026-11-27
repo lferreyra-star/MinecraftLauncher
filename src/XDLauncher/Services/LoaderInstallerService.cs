@@ -1,5 +1,6 @@
 using System.Net.Http;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using XdLauncher.Core;
 
@@ -59,6 +60,9 @@ public sealed class LoaderInstallerService
 {
     private const string ForgePromotionsUrl = "https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json";
     private const string ForgeMavenRoot = "https://maven.minecraftforge.net/net/minecraftforge/forge/";
+    private const string NeoForgeMetadataUrl = "https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml";
+    private const string NeoForgeMavenRoot = "https://maven.neoforged.net/releases/net/neoforged/neoforge/";
+    private const string QuiltMetaRoot = "https://meta.quiltmc.org/v3/versions/loader/";
     private const string OptiFineDownloadsUrl = "https://optifine.net/downloads";
     private const string OptiFineRoot = "https://optifine.net/";
 
@@ -199,6 +203,71 @@ public sealed class LoaderInstallerService
             loaderVersion,
             fileName,
             $"{ForgeMavenRoot}{fullVersion}/{fileName}");
+    }
+
+    public async Task<LoaderInstallerResolution> ResolveNeoForgeAsync(
+        string gameVersion, CancellationToken cancellationToken = default)
+    {
+        var prefix = NeoForgePrefix(gameVersion);
+        if (prefix is null)
+            throw new InvalidOperationException($"No se puede derivar una versión de NeoForge para Minecraft {gameVersion}.");
+
+        var metadata = await Client.GetStringAsync(NeoForgeMetadataUrl, cancellationToken);
+        var candidates = Regex.Matches(metadata, @"<version>([^<]+)</version>")
+            .Select(match => match.Groups[1].Value)
+            .Where(value => value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
+                            Regex.IsMatch(value, "^[0-9.]+$"))
+            .Select(value => (Text: value, Parsed: Version.TryParse(value, out var parsed)
+                ? parsed : new Version(0, 0)))
+            .OrderByDescending(item => item.Parsed)
+            .Select(item => item.Text)
+            .ToList();
+
+        var loaderVersion = candidates.FirstOrDefault();
+        if (loaderVersion is null)
+            throw new InvalidOperationException($"NeoForge no publica una versión para Minecraft {gameVersion}.");
+
+        return new LoaderInstallerResolution(
+            loaderVersion,
+            $"neoforge-{loaderVersion}-installer.jar",
+            $"{NeoForgeMavenRoot}{loaderVersion}/neoforge-{loaderVersion}-installer.jar");
+    }
+
+    private static string? NeoForgePrefix(string gameVersion)
+    {
+        if (string.IsNullOrWhiteSpace(gameVersion))
+            return null;
+        var parts = gameVersion.Split('.');
+        if (gameVersion.StartsWith("1.", StringComparison.Ordinal))
+            return parts.Length >= 3 ? $"{parts[1]}.{parts[2]}." : $"{parts[1]}.0.";
+        return parts.Length >= 3 ? $"{parts[0]}.{parts[1]}.{parts[2]}." : gameVersion + ".";
+    }
+
+    public async Task<LoaderInstallerResolution> ResolveQuiltAsync(
+        string gameVersion, CancellationToken cancellationToken = default)
+    {
+        var listJson = await Client.GetStringAsync(QuiltMetaRoot + gameVersion, cancellationToken);
+        var entries = JsonNode.Parse(listJson)?.AsArray();
+        if (entries is null || entries.Count == 0)
+            throw new InvalidOperationException($"Quilt no publica un cargador para Minecraft {gameVersion}.");
+
+        string? loaderVersion = null;
+        foreach (var entry in entries)
+        {
+            var candidate = (entry?["loader"] as System.Text.Json.Nodes.JsonObject)?["version"]?.GetValue<string>();
+            if (!string.IsNullOrWhiteSpace(candidate))
+            {
+                loaderVersion = candidate;
+                break;
+            }
+        }
+        if (string.IsNullOrWhiteSpace(loaderVersion))
+            throw new InvalidOperationException("El catálogo de Quilt no indicó una versión de cargador.");
+
+        return new LoaderInstallerResolution(
+            loaderVersion!,
+            $"quilt-loader-{loaderVersion}.jar",
+            $"{QuiltMetaRoot}{gameVersion}/{loaderVersion}/profile/json");
     }
 
     private static async Task<LoaderInstallerResolution> ResolveOptiFineAsync(

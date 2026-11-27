@@ -47,6 +47,11 @@ public sealed class JavaService
         => string.IsNullOrWhiteSpace(loaderVersion)
             ? baseVersionId
             : $"{baseVersionId}-forge-{loaderVersion}";
+    public static string NeoForgeVersionId(string baseVersionId, string loaderVersion)
+        => string.IsNullOrWhiteSpace(loaderVersion)
+            ? baseVersionId
+            : $"neoforge-{loaderVersion}";
+    public static string QuiltVersionId(string baseVersionId) => baseVersionId + "-quilt";
 
     public bool IsInstalled(string versionId)
     {
@@ -559,21 +564,68 @@ public sealed class JavaService
     public async Task<string> InstallForgeAsync(string baseVersionId, string? preferredJavaPath = null,
         IProgress<JavaInstallProgress>? progress = null, CancellationToken cancellationToken = default)
     {
-        var baseDirectory = Path.Combine(_workspace.VersionsDirectory, baseVersionId);
-        var baseJsonPath = Path.Combine(baseDirectory, baseVersionId + ".json");
-        var baseJarPath = Path.Combine(baseDirectory, baseVersionId + ".jar");
+        progress?.Report(new JavaInstallProgress { Stage = "Consultando Forge", Detail = baseVersionId });
+        var resolution = await new LoaderInstallerService().ResolveForgeAsync(baseVersionId, cancellationToken);
+        return await InstallFromOfficialInstallerAsync(baseVersionId, resolution, "Forge",
+            ForgeVersionId(baseVersionId, resolution.VersionLabel), preferredJavaPath, progress, cancellationToken);
+    }
+
+    /// <summary>Instala NeoForge mediante su instalador oficial publicado en Maven.</summary>
+    public async Task<string> InstallNeoForgeAsync(string baseVersionId, string? preferredJavaPath = null,
+        IProgress<JavaInstallProgress>? progress = null, CancellationToken cancellationToken = default)
+    {
+        progress?.Report(new JavaInstallProgress { Stage = "Consultando NeoForge", Detail = baseVersionId });
+        var resolution = await new LoaderInstallerService().ResolveNeoForgeAsync(baseVersionId, cancellationToken);
+        return await InstallFromOfficialInstallerAsync(baseVersionId, resolution, "NeoForge",
+            NeoForgeVersionId(baseVersionId, resolution.VersionLabel), preferredJavaPath, progress, cancellationToken);
+    }
+
+    /// <summary>Instala Quilt fusionando el perfil oficial de su API con la versión base.</summary>
+    public async Task<string> InstallQuiltAsync(string baseVersionId,
+        IProgress<JavaInstallProgress>? progress = null, CancellationToken cancellationToken = default)
+    {
+        var baseJsonPath = Path.Combine(_workspace.VersionsDirectory, baseVersionId, baseVersionId + ".json");
+        var baseJarPath = Path.Combine(_workspace.VersionsDirectory, baseVersionId, baseVersionId + ".jar");
         if (!File.Exists(baseJsonPath) || !File.Exists(baseJarPath))
             throw new InvalidOperationException("Instala primero la versión vanilla en este workspace.");
 
+        progress?.Report(new JavaInstallProgress { Stage = "Consultando Quilt", Detail = baseVersionId });
+        var resolution = await new LoaderInstallerService().ResolveQuiltAsync(baseVersionId, cancellationToken);
+        var profileJson = await DownloadService.TryDownloadTextAsync(resolution.DownloadUrl, cancellationToken);
+        var profile = JsonNode.Parse(profileJson ?? string.Empty)?.AsObject()
+            ?? throw new InvalidOperationException("No se pudo descargar el perfil oficial de Quilt.");
+
+        var derivedId = QuiltVersionId(baseVersionId);
+        profile["id"] = derivedId;
+        var derivedDirectory = Path.Combine(_workspace.VersionsDirectory, derivedId);
+        var derivedJsonPath = Path.Combine(derivedDirectory, derivedId + ".json");
+        Directory.CreateDirectory(derivedDirectory);
+        await File.WriteAllTextAsync(derivedJsonPath,
+            profile.ToJsonString(new JsonSerializerOptions { WriteIndented = true }), cancellationToken);
+
+        await MergeParentIntoDerivedAsync(baseJsonPath, baseJarPath, derivedJsonPath,
+            Path.Combine(derivedDirectory, derivedId + ".jar"), cancellationToken);
+
         progress?.Report(new JavaInstallProgress
         {
-            Stage = "Consultando Forge",
-            Detail = baseVersionId,
+            Stage = "Instalando bibliotecas de Quilt",
+            Detail = derivedId,
             Current = 0,
             Total = 1
         });
+        await InstallAsync(derivedId, progress, cancellationToken);
+        return resolution.VersionLabel;
+    }
 
-        var resolution = await new LoaderInstallerService().ResolveForgeAsync(baseVersionId, cancellationToken);
+    private async Task<string> InstallFromOfficialInstallerAsync(string baseVersionId,
+        LoaderInstallerResolution resolution, string loaderName, string derivedId,
+        string? preferredJavaPath, IProgress<JavaInstallProgress>? progress, CancellationToken cancellationToken)
+    {
+        var baseJsonPath = Path.Combine(_workspace.VersionsDirectory, baseVersionId, baseVersionId + ".json");
+        var baseJarPath = Path.Combine(_workspace.VersionsDirectory, baseVersionId, baseVersionId + ".jar");
+        if (!File.Exists(baseJsonPath) || !File.Exists(baseJarPath))
+            throw new InvalidOperationException("Instala primero la versión vanilla en este workspace.");
+
         var installersDirectory = Path.Combine(_workspace.Root, "installers");
         Directory.CreateDirectory(installersDirectory);
         var installerPath = Path.Combine(installersDirectory, resolution.FileName);
@@ -583,21 +635,21 @@ public sealed class JavaService
             resolution.DownloadUrl + ".sha1", cancellationToken);
         var expected = ExtractSha1(publishedHash);
         if (expected is null)
-            throw new InvalidOperationException("Forge no publicó un SHA-1 verificable para este instalador.");
+            throw new InvalidOperationException($"{loaderName} no publicó un SHA-1 verificable para este instalador.");
         var actual = await ComputeSha1Async(installerPath, cancellationToken);
         if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
         {
             File.Delete(installerPath);
-            throw new InvalidOperationException("El instalador de Forge no coincide con el SHA-1 publicado.");
+            throw new InvalidOperationException($"El instalador de {loaderName} no coincide con el SHA-1 publicado.");
         }
 
         var runtime = await FindJavaAsync(GetRequiredJavaMajor(baseVersionId), preferredJavaPath,
             progress, cancellationToken)
-            ?? throw new InvalidOperationException("No hay un Java compatible para ejecutar el instalador de Forge.");
+            ?? throw new InvalidOperationException($"No hay un Java compatible para ejecutar el instalador de {loaderName}.");
 
         progress?.Report(new JavaInstallProgress
         {
-            Stage = "Ejecutando instalador de Forge",
+            Stage = $"Ejecutando instalador de {loaderName}",
             Detail = resolution.VersionLabel,
             Current = 0,
             Total = 1
@@ -611,21 +663,20 @@ public sealed class JavaService
         var result = await ProcessRunner.RunAsync(runtime.Path, arguments, _workspace.Root,
             TimeSpan.FromMinutes(5), null, cancellationToken);
         if (!result.Success)
-            throw new InvalidOperationException("El instalador de Forge terminó con error: " + result.Combined);
+            throw new InvalidOperationException($"El instalador de {loaderName} terminó con error: {result.Combined}");
 
-        var derivedId = ForgeVersionId(baseVersionId, resolution.VersionLabel);
         var derivedDirectory = Path.Combine(_workspace.VersionsDirectory, derivedId);
         var derivedJsonPath = Path.Combine(derivedDirectory, derivedId + ".json");
         if (!File.Exists(derivedJsonPath))
             throw new InvalidOperationException(
-                $"El instalador de Forge no creó la versión {derivedId}. {result.Combined}");
+                $"El instalador de {loaderName} no creó la versión {derivedId}. {result.Combined}");
 
         await MergeParentIntoDerivedAsync(baseJsonPath, baseJarPath, derivedJsonPath,
             Path.Combine(derivedDirectory, derivedId + ".jar"), cancellationToken);
 
         progress?.Report(new JavaInstallProgress
         {
-            Stage = "Instalando bibliotecas de Forge",
+            Stage = $"Instalando bibliotecas de {loaderName}",
             Detail = derivedId,
             Current = 0,
             Total = 1

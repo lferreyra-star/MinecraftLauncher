@@ -69,7 +69,7 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
 
         Filters = ["Todas", "Release", "Snapshot", "Antiguas", "Instaladas"];
         SortOptions = ["Fecha (reciente)", "Fecha (antigua)", "Número de versión"];
-        ModLoaderOptions = [JavaModLoaders.Vanilla, JavaModLoaders.Fabric, JavaModLoaders.Forge];
+        ModLoaderOptions = [JavaModLoaders.Vanilla, .. JavaModLoaders.All.Where(loader => loader != JavaModLoaders.Vanilla)];
 
         RefreshCommand = new AsyncRelayCommand(() => RefreshAsync(force: true),
             () => !IsBusy && !IsLoading, ShowError);
@@ -95,9 +95,7 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
             () => SelectedVersion is { IsInstalled: true } && ActiveProfile?.ModLoader == JavaModLoaders.Fabric &&
                   !IsSelectedFabricReady && !IsBusy, ShowError);
         InstallLoaderCommand = new AsyncRelayCommand(InstallSelectedLoaderAsync,
-            () => SelectedVersion is { IsInstalled: true } && !IsBusy &&
-                  ((ActiveProfile?.ModLoader == JavaModLoaders.Fabric && !IsSelectedFabricReady) ||
-                   (ActiveProfile?.ModLoader == JavaModLoaders.Forge && !IsSelectedForgeReady)), ShowError);
+            () => SelectedVersion is { IsInstalled: true } && !IsBusy && IsSelectedLoaderPending, ShowError);
         DetectJavaCommand = new AsyncRelayCommand(DetectJavaAsync, () => !IsDetectingJava && !IsBusy);
         SelectWorkspaceCommand = new RelayCommand(parameter =>
         {
@@ -363,6 +361,38 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
     public bool IsSelectedForgePending => SelectedVersion is { IsInstalled: true } &&
         ActiveProfile?.ModLoader == JavaModLoaders.Forge && !IsSelectedForgeReady;
 
+    private string CurrentLoader => ActiveProfile?.ModLoader ?? JavaModLoaders.Vanilla;
+
+    private string CurrentLoaderVersion => CurrentLoader switch
+    {
+        JavaModLoaders.Fabric => ActiveProfile?.FabricLoaderVersion ?? string.Empty,
+        JavaModLoaders.Forge or JavaModLoaders.NeoForge or JavaModLoaders.Quilt => ActiveProfile?.LoaderVersion ?? string.Empty,
+        _ => string.Empty
+    };
+
+    private string DerivedVersionId(string baseId, string loader, string loaderVersion) => loader switch
+    {
+        JavaModLoaders.Fabric => JavaService.FabricVersionId(baseId),
+        JavaModLoaders.Forge => JavaService.ForgeVersionId(baseId, loaderVersion),
+        JavaModLoaders.NeoForge => JavaService.NeoForgeVersionId(baseId, loaderVersion),
+        JavaModLoaders.Quilt => JavaService.QuiltVersionId(baseId),
+        _ => baseId
+    };
+
+    public string LoaderVersionLabel => string.IsNullOrWhiteSpace(CurrentLoaderVersion)
+        ? "No instalado"
+        : CurrentLoaderVersion;
+
+    public string SelectedLoaderVersionId => SelectedVersion is null || CurrentLoader == JavaModLoaders.Vanilla
+        ? string.Empty
+        : DerivedVersionId(SelectedVersion.Id, CurrentLoader, CurrentLoaderVersion);
+
+    public bool IsSelectedLoaderReady => !string.IsNullOrWhiteSpace(SelectedLoaderVersionId) &&
+        ActiveService.IsInstalled(SelectedLoaderVersionId);
+
+    public bool IsSelectedLoaderPending => SelectedVersion is { IsInstalled: true } &&
+        CurrentLoader != JavaModLoaders.Vanilla && !IsSelectedLoaderReady;
+
     public string PrimaryActionLabel
     {
         get
@@ -373,10 +403,8 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
                 return "EN EJECUCIÓN";
             if (!SelectedVersion.IsInstalled)
                 return "INSTALAR VERSIÓN";
-            if (IsSelectedFabricPending)
-                return "INSTALAR FABRIC Y JUGAR";
-            if (IsSelectedForgePending)
-                return "INSTALAR FORGE Y JUGAR";
+            if (IsSelectedLoaderPending)
+                return $"INSTALAR {CurrentLoader.ToUpperInvariant()} Y JUGAR";
             return "JUGAR MINECRAFT JAVA";
         }
     }
@@ -395,10 +423,8 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
                 return "Selecciona una versión instalada para habilitar JUGAR.";
             if (!SelectedVersion.IsInstalled)
                 return "Instala la versión seleccionada para habilitar JUGAR.";
-            if (IsSelectedFabricPending)
-                return "Instala Fabric para este perfil antes de jugar.";
-            if (IsSelectedForgePending)
-                return "Instala Forge para este perfil antes de jugar.";
+            if (IsSelectedLoaderPending)
+                return $"Instala {CurrentLoader} para este perfil antes de jugar.";
             if (AccountWarningVisible)
                 return "Inicia sesión con Microsoft para usar el workspace Premium.";
             return "Listo para jugar.";
@@ -506,7 +532,7 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
         set
         {
             var profile = ActiveProfile;
-            if (profile is null || value is not (JavaModLoaders.Vanilla or JavaModLoaders.Fabric or JavaModLoaders.Forge))
+            if (profile is null || !JavaModLoaders.IsKnown(value))
                 return;
             if (profile.ModLoader == value)
                 return;
@@ -526,6 +552,10 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(SelectedForgeVersionId));
             OnPropertyChanged(nameof(IsSelectedForgePending));
             OnPropertyChanged(nameof(IsSelectedForgeReady));
+            OnPropertyChanged(nameof(LoaderVersionLabel));
+            OnPropertyChanged(nameof(SelectedLoaderVersionId));
+            OnPropertyChanged(nameof(IsSelectedLoaderPending));
+            OnPropertyChanged(nameof(IsSelectedLoaderReady));
             OnPropertyChanged(nameof(IsSelectedFabricPending));
             OnPropertyChanged(nameof(IsSelectedFabricReady));
             OnPropertyChanged(nameof(SelectedProfileSummary));
@@ -679,12 +709,15 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
         {
             await ActiveService.InstallAsync(entry.Id, progress, _operationCts.Token);
 
-            if (profile.ModLoader == JavaModLoaders.Fabric)
+            if (profile.ModLoader != JavaModLoaders.Vanilla)
             {
                 try
                 {
-                    var loader = await ActiveService.InstallFabricAsync(entry.Id, progress, _operationCts.Token);
-                    profile.FabricLoaderVersion = loader ?? string.Empty;
+                    var loader = await InstallLoaderForProfileAsync(entry, profile, progress, _operationCts.Token);
+                    if (profile.ModLoader == JavaModLoaders.Fabric)
+                        profile.FabricLoaderVersion = loader;
+                    else
+                        profile.LoaderVersion = loader;
                 }
                 catch (OperationCanceledException)
                 {
@@ -692,26 +725,8 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
                 }
                 catch (Exception ex)
                 {
-                    LogService.Warn("No se pudo instalar Fabric: " + ex.Message);
-                    ToastHub.Warning("La versión vanilla se instaló, pero Fabric no pudo instalarse. Usa «Instalar cargador» para reintentar.");
-                }
-            }
-            else if (profile.ModLoader == JavaModLoaders.Forge)
-            {
-                try
-                {
-                    var loader = await ActiveService.InstallForgeAsync(entry.Id,
-                        NullIfEmpty(profile.JavaPath ?? string.Empty), progress, _operationCts.Token);
-                    profile.LoaderVersion = loader;
-                }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    LogService.Warn("No se pudo instalar Forge: " + ex.Message);
-                    ToastHub.Warning("La versión vanilla se instaló, pero Forge no pudo instalarse. Usa «Instalar cargador» para reintentar.");
+                    LogService.Warn($"No se pudo instalar {profile.ModLoader}: " + ex.Message);
+                    ToastHub.Warning($"La versión vanilla se instaló, pero {profile.ModLoader} no pudo instalarse. Usa «Instalar cargador» para reintentar.");
                 }
             }
 
@@ -796,10 +811,14 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
         }
     }
 
-    private Task InstallSelectedLoaderAsync()
-        => ActiveProfile?.ModLoader == JavaModLoaders.Forge
-            ? InstallSelectedForgeAsync()
-            : InstallSelectedFabricAsync();
+    private Task InstallSelectedLoaderAsync() => CurrentLoader switch
+    {
+        JavaModLoaders.Fabric => InstallSelectedFabricAsync(),
+        JavaModLoaders.Forge => InstallSelectedForgeAsync(),
+        JavaModLoaders.NeoForge => InstallSelectedNeoForgeAsync(),
+        JavaModLoaders.Quilt => InstallSelectedQuiltAsync(),
+        _ => Task.CompletedTask
+    };
 
     private async Task InstallSelectedForgeAsync()
     {
@@ -848,6 +867,109 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
         }
     }
 
+    private async Task InstallSelectedNeoForgeAsync()
+    {
+        var entry = SelectedVersion;
+        if (entry is null || !entry.IsInstalled)
+            return;
+
+        var profile = ActiveStore.GetOrCreate(entry.Id);
+        if (profile.ModLoader != JavaModLoaders.NeoForge)
+            return;
+
+        entry.IsBusy = true;
+        _operationCts = new CancellationTokenSource();
+        BeginOperation("Instalando NeoForge…", entry.Id);
+        StatusMessage = $"Instalando NeoForge para {entry.Id}…";
+        var progress = CreateProgress();
+
+        try
+        {
+            var loader = await ActiveService.InstallNeoForgeAsync(entry.Id,
+                NullIfEmpty(profile.JavaPath ?? string.Empty), progress, _operationCts.Token);
+            profile.LoaderVersion = loader;
+            ActiveStore.SaveProfile(profile);
+            entry.IsInstalled = true;
+            ApplyEntryMetadata(entry);
+            RefreshView();
+            StatusMessage = $"NeoForge {profile.LoaderVersion} listo para {entry.Id}.";
+            ToastHub.Success("NeoForge instalado.");
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = "Instalación de NeoForge cancelada.";
+            ToastHub.Warning("Instalación de NeoForge cancelada.");
+        }
+        catch (Exception ex)
+        {
+            LogService.Error(ex, "No se pudo instalar NeoForge para " + entry.Id);
+            StatusMessage = "No se pudo instalar NeoForge.";
+            _dialogs.ShowError("No se pudo instalar NeoForge", ex.Message);
+        }
+        finally
+        {
+            entry.IsBusy = false;
+            EndOperation();
+        }
+    }
+
+    private async Task InstallSelectedQuiltAsync()
+    {
+        var entry = SelectedVersion;
+        if (entry is null || !entry.IsInstalled)
+            return;
+
+        var profile = ActiveStore.GetOrCreate(entry.Id);
+        if (profile.ModLoader != JavaModLoaders.Quilt)
+            return;
+
+        entry.IsBusy = true;
+        _operationCts = new CancellationTokenSource();
+        BeginOperation("Instalando Quilt…", entry.Id);
+        StatusMessage = $"Instalando Quilt para {entry.Id}…";
+        var progress = CreateProgress();
+
+        try
+        {
+            var loader = await ActiveService.InstallQuiltAsync(entry.Id, progress, _operationCts.Token);
+            profile.LoaderVersion = loader;
+            ActiveStore.SaveProfile(profile);
+            entry.IsInstalled = true;
+            ApplyEntryMetadata(entry);
+            RefreshView();
+            StatusMessage = $"Quilt {profile.LoaderVersion} listo para {entry.Id}.";
+            ToastHub.Success("Quilt instalado.");
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = "Instalación de Quilt cancelada.";
+            ToastHub.Warning("Instalación de Quilt cancelada.");
+        }
+        catch (Exception ex)
+        {
+            LogService.Error(ex, "No se pudo instalar Quilt para " + entry.Id);
+            StatusMessage = "No se pudo instalar Quilt.";
+            _dialogs.ShowError("No se pudo instalar Quilt", ex.Message);
+        }
+        finally
+        {
+            entry.IsBusy = false;
+            EndOperation();
+        }
+    }
+
+    private async Task<string> InstallLoaderForProfileAsync(JavaVersionEntry entry, JavaProfile profile,
+        IProgress<JavaInstallProgress> progress, CancellationToken token) => profile.ModLoader switch
+    {
+        JavaModLoaders.Fabric => await ActiveService.InstallFabricAsync(entry.Id, progress, token) ?? string.Empty,
+        JavaModLoaders.Forge => await ActiveService.InstallForgeAsync(entry.Id,
+            NullIfEmpty(profile.JavaPath ?? string.Empty), progress, token),
+        JavaModLoaders.NeoForge => await ActiveService.InstallNeoForgeAsync(entry.Id,
+            NullIfEmpty(profile.JavaPath ?? string.Empty), progress, token),
+        JavaModLoaders.Quilt => await ActiveService.InstallQuiltAsync(entry.Id, progress, token),
+        _ => string.Empty
+    };
+
     private async Task PlayAsync(JavaVersionEntry? entry)
     {
         if (entry is null || !entry.IsInstalled)
@@ -862,13 +984,15 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
 
         try
         {
-            if (profile.ModLoader == JavaModLoaders.Fabric &&
-                !ActiveService.IsInstalled(JavaService.FabricVersionId(entry.Id)))
+            if (profile.ModLoader != JavaModLoaders.Vanilla && !IsSelectedLoaderReady)
             {
                 try
                 {
-                    var loader = await ActiveService.InstallFabricAsync(entry.Id, progress, _operationCts.Token);
-                    profile.FabricLoaderVersion = loader ?? string.Empty;
+                    var loader = await InstallLoaderForProfileAsync(entry, profile, progress, _operationCts.Token);
+                    if (profile.ModLoader == JavaModLoaders.Fabric)
+                        profile.FabricLoaderVersion = loader;
+                    else
+                        profile.LoaderVersion = loader;
                     ActiveStore.SaveProfile(profile);
                     ApplyEntryMetadata(entry);
                 }
@@ -878,34 +1002,9 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
                 }
                 catch (Exception ex)
                 {
-                    LogService.Error(ex, "No se pudo preparar Fabric para " + entry.Id);
-                    StatusMessage = "No se pudo instalar Fabric antes de jugar.";
-                    _dialogs.ShowError("No se pudo preparar Fabric",
-                        $"No se pudo instalar Fabric para {entry.Id}.{Environment.NewLine}{Environment.NewLine}{ex.Message}");
-                    return;
-                }
-            }
-
-            if (profile.ModLoader == JavaModLoaders.Forge && !IsSelectedForgeReady)
-            {
-                try
-                {
-                    var loader = await ActiveService.InstallForgeAsync(entry.Id,
-                        NullIfEmpty(profile.JavaPath ?? string.Empty), progress, _operationCts.Token);
-                    profile.LoaderVersion = loader;
-                    ActiveStore.SaveProfile(profile);
-                    ApplyEntryMetadata(entry);
-                }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    LogService.Error(ex, "No se pudo preparar Forge para " + entry.Id);
-                    StatusMessage = "No se pudo instalar Forge antes de jugar.";
-                    _dialogs.ShowError("No se pudo preparar Forge",
-                        $"No se pudo instalar Forge para {entry.Id}.{Environment.NewLine}{Environment.NewLine}{ex.Message}");
+                    LogService.Error(ex, $"No se pudo preparar {profile.ModLoader} para " + entry.Id);
+                    StatusMessage = $"No se pudo instalar {profile.ModLoader} antes de jugar.";
+                    _dialogs.ShowError($"No se pudo preparar {profile.ModLoader}", ex.Message);
                     return;
                 }
             }
@@ -1157,32 +1256,27 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
 
     private string GetEntryLoaderLabel(JavaVersionEntry entry, JavaProfile? profile)
     {
-        if (profile?.ModLoader == JavaModLoaders.Fabric)
-        {
-            return ActiveService.IsInstalled(JavaService.FabricVersionId(entry.Id))
-                ? JavaModLoaders.Fabric
-                : "Fabric (pendiente)";
-        }
+        if (profile is null || profile.ModLoader == JavaModLoaders.Vanilla)
+            return JavaModLoaders.Vanilla;
 
-        if (profile?.ModLoader == JavaModLoaders.Forge)
-        {
-            var forgeId = JavaService.ForgeVersionId(entry.Id, profile.LoaderVersion);
-            return ActiveService.IsInstalled(forgeId)
-                ? JavaModLoaders.Forge
-                : "Forge (pendiente)";
-        }
-
-        return JavaModLoaders.Vanilla;
+        var derivedId = DerivedVersionId(entry.Id, profile.ModLoader,
+            profile.ModLoader == JavaModLoaders.Fabric ? profile.FabricLoaderVersion : profile.LoaderVersion);
+        return ActiveService.IsInstalled(derivedId)
+            ? profile.ModLoader
+            : $"{profile.ModLoader} (pendiente)";
     }
 
     private string GetLaunchVersionId(JavaVersionEntry entry)
     {
         var profile = ActiveStore.Find(entry.Id);
-        if (profile?.ModLoader == JavaModLoaders.Fabric)
-            return JavaService.FabricVersionId(entry.Id);
-        if (profile?.ModLoader == JavaModLoaders.Forge && !string.IsNullOrWhiteSpace(profile.LoaderVersion))
-            return JavaService.ForgeVersionId(entry.Id, profile.LoaderVersion);
-        return entry.Id;
+        if (profile is null || profile.ModLoader == JavaModLoaders.Vanilla)
+            return entry.Id;
+        var loaderVersion = profile.ModLoader == JavaModLoaders.Fabric
+            ? profile.FabricLoaderVersion
+            : profile.LoaderVersion;
+        if (string.IsNullOrWhiteSpace(loaderVersion) && profile.ModLoader is not (JavaModLoaders.Fabric or JavaModLoaders.Quilt))
+            return entry.Id;
+        return DerivedVersionId(entry.Id, profile.ModLoader, loaderVersion);
     }
 
     private bool IsVersionRunning(string versionId)
@@ -1253,6 +1347,10 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(SelectedForgeVersionId));
         OnPropertyChanged(nameof(IsSelectedForgePending));
         OnPropertyChanged(nameof(IsSelectedForgeReady));
+        OnPropertyChanged(nameof(LoaderVersionLabel));
+        OnPropertyChanged(nameof(SelectedLoaderVersionId));
+        OnPropertyChanged(nameof(IsSelectedLoaderPending));
+        OnPropertyChanged(nameof(IsSelectedLoaderReady));
         OnPropertyChanged(nameof(SelectedVersionLabel));
         OnPropertyChanged(nameof(SelectedVersionType));
         OnPropertyChanged(nameof(SelectedVersionDate));

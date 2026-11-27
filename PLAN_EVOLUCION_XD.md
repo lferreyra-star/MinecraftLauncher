@@ -11,7 +11,7 @@
 ## Inventario de funcionalidades
 
 ### FUNCIONANDO
-- Java: manifiesto oficial Mojang, instalación de versiones con verificación SHA-1, librerías/natives, Fabric, Forge (instalador oficial ejecutado, versión derivada y argumentos heredados), lanzamiento real, workspaces Premium/No-Premium aislados, perfiles persistentes.
+- Java: manifiesto oficial Mojang, instalación de versiones con verificación SHA-1, librerías/natives, Fabric, Forge, NeoForge y Quilt (instaladores/perfiles oficiales ejecutados, versión derivada y argumentos heredados), lanzamiento real, workspaces Premium/No-Premium aislados, perfiles persistentes.
 - Mods: cliente Modrinth real, búsqueda paginada, instalación con hash, dependencias obligatorias, activar/desactivar, actualización, biblioteca por perfil, modpacks `.mrpack`.
 - Bedrock: detección mediante PackageManager, verificación de componentes, lanzamiento COM con respaldo de shell, importación y eliminación de complementos.
 - Mobile Connect: enumeración ADB, conexión/pairing Wi-Fi, captura de pantalla, scrcpy real, inyección táctil, inicialización y cierre conectados al ciclo de vida.
@@ -22,7 +22,7 @@
 - Diagnóstico: LogService con rotación, manejadores globales de excepciones, `--selftest`.
 
 ### INCOMPLETO
-- NeoForge/Quilt: no tienen instalador ejecutado por el launcher todavía. Forge ya está completo y probado.
+- Gestión de perfiles Java: falta duplicar perfiles y exponer argumentos JVM por perfil (los loaders ya están completos y probados).
 - Perfiles Java: falta duplicar perfiles, argumentos JVM por perfil y selector de workspace enlazado.
 - Bedrock: sin toggle de complementos, administrador de mundos ni copias de seguridad; la comprobación de versión es heurística.
 - Mobile: auto-reconexión cosmética, mapeo táctil sin foco real, calibración con letterbox imprecisa.
@@ -52,6 +52,13 @@
 Cada entrega: analizar → listar archivos → implementar → compilar → ejecutar `--selftest` → verificar regresiones → documentar.
 
 ## Registro de cambios
+
+### Fase 2, entrega 2 — NeoForge y Quilt reales
+- `Services/LoaderInstallerService.cs`: resolvedores oficiales de NeoForge (Maven metadata + versión recomendada por MC) y Quilt (meta API + perfil).
+- `Services/JavaService.cs`: `NeoForgeVersionId` (id oficial `neoforge-<versión>`), `QuiltVersionId`, `InstallNeoForgeAsync`, `InstallQuiltAsync` y helper compartido `InstallFromOfficialInstallerAsync` con SHA-1 y `launcher_profiles.json`.
+- `ViewModels/JavaViewModel.cs`: manejo genérico de los cuatro loaders (estado, comando "Instalar cargador", preparación antes de jugar y `GetLaunchVersionId`).
+- `Services/SelfTestService.cs` + `App.xaml.cs`: prueba [22] y flag `--loaders-test`.
+- Verificación: build 0 errores; `--selftest` correcto; `--loaders-test` → NeoForge 20.4.253 y Quilt 0.20.0-beta.9 instalados e identificados como `neoforge-20.4.253` y `1.20.4-quilt`.
 
 ### Fase 2, entrega 1 — Forge real
 - `Services/LoaderInstallerService.cs`: resolvedor de Forge reutilizable.
@@ -88,4 +95,5 @@ NeoForge y Quilt reales, duplicado de perfiles y argumentos JVM, mundo/backups B
 dotnet build src/XDLauncher/XDLauncher.csproj -c Debug -p:Platform=x64
 MinecraftLauncher.exe --selftest
 MinecraftLauncher.exe --forge-test
+MinecraftLauncher.exe --loaders-test
 ```

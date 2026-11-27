@@ -782,6 +782,23 @@ public sealed class SelfTestService
         }
 
         Line(string.Empty);
+        Line("[22] Identidad de versiones NeoForge y Quilt");
+        try
+        {
+            if (!string.Equals(JavaService.NeoForgeVersionId("1.20.4", "20.4.253"),
+                    "neoforge-20.4.253", StringComparison.Ordinal))
+                throw new InvalidOperationException("La versión derivada de NeoForge no es coherente.");
+            if (!string.Equals(JavaService.QuiltVersionId("1.20.4"), "1.20.4-quilt", StringComparison.Ordinal))
+                throw new InvalidOperationException("La versión derivada de Quilt no es coherente.");
+            Pass("Versiones derivadas de NeoForge y Quilt coherentes.");
+        }
+        catch (Exception ex)
+        {
+            Fail("Error en la identidad de versiones NeoForge/Quilt: " + ex.Message);
+            failures++;
+        }
+
+        Line(string.Empty);
         Line("========================================");
         Line(failures == 0
             ? "RESULTADO: correcto (las funciones que requieren Minecraft se omiten si no está instalado)."
@@ -848,6 +865,60 @@ public sealed class SelfTestService
         {
             Console.WriteLine("[ERROR] " + ex.Message);
             LogService.Error(ex, "Falló la prueba de integración de Forge.");
+            return 2;
+        }
+        finally
+        {
+            try
+            {
+                if (Directory.Exists(tempRoot))
+                    Directory.Delete(tempRoot, true);
+            }
+            catch
+            {
+                Console.WriteLine("El directorio temporal se limpiará en el próximo inicio.");
+            }
+        }
+    }
+
+    /// <summary>Prueba de integración aislada: NeoForge y Quilt sobre una misma versión vanilla.</summary>
+    public async Task<int> RunOtherLoadersIntegrationAsync(CancellationToken cancellationToken = default)
+    {
+        Console.WriteLine("XD Launcher · integración aislada de NeoForge y Quilt");
+        Console.WriteLine("====================================================");
+        var tempRoot = Path.Combine(Paths.CacheDirectory,
+            "loaders-integration-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromMinutes(15));
+
+            var workspace = new JavaWorkspace(JavaWorkspaceKind.NoPremium, tempRoot);
+            workspace.EnsureDirectories();
+            var java = new JavaService(workspace);
+
+            Console.WriteLine("Instalando Minecraft 1.20.4 en workspace temporal…");
+            await java.InstallAsync("1.20.4", null, timeout.Token);
+
+            Console.WriteLine("Ejecutando instalador oficial de NeoForge…");
+            var neoVersion = await java.InstallNeoForgeAsync("1.20.4", null, null, timeout.Token);
+            var neoId = JavaService.NeoForgeVersionId("1.20.4", neoVersion);
+            if (!java.IsInstalled(neoId))
+                throw new InvalidOperationException("No se creó la versión derivada " + neoId + ".");
+            Console.WriteLine($"[OK] NeoForge {neoVersion} instalado como {neoId}.");
+
+            Console.WriteLine("Fusionando perfil oficial de Quilt…");
+            var quiltVersion = await java.InstallQuiltAsync("1.20.4", null, timeout.Token);
+            var quiltId = JavaService.QuiltVersionId("1.20.4");
+            if (!java.IsInstalled(quiltId))
+                throw new InvalidOperationException("No se creó la versión derivada " + quiltId + ".");
+            Console.WriteLine($"[OK] Quilt {quiltVersion} instalado como {quiltId}.");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("[ERROR] " + ex.Message);
+            LogService.Error(ex, "Falló la prueba de integración de NeoForge/Quilt.");
             return 2;
         }
         finally
