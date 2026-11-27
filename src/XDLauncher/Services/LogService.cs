@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace XdLauncher.Services;
 
@@ -58,7 +59,7 @@ public static class LogService
                 if (_currentFile is null)
                     return;
 
-                var line = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [{level}] {message}{Environment.NewLine}";
+                var line = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [{level}] {Scrub(message)}{Environment.NewLine}";
                 File.AppendAllText(_currentFile, line, Encoding.UTF8);
                 MessageWritten?.Invoke(line.TrimEnd());
             }
@@ -67,6 +68,17 @@ public static class LogService
         {
             // Logging must never crash the application.
         }
+    }
+
+    public static string Scrub(string message)
+    {
+        var text = Regex.Replace(message, @"Bearer\s+[A-Za-z0-9._\-]+", "Bearer <redacted>",
+            RegexOptions.IgnoreCase);
+        text = Regex.Replace(text, @"\beyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+", "<jwt>");
+        text = Regex.Replace(text,
+            @"(?i)(access_token|id_token|refresh_token|auth_access_token|auth_session)=([^&\s]+)",
+            "$1=<redacted>");
+        return text;
     }
 
     private static void Cleanup()

@@ -19,7 +19,7 @@
 - Actualizaciones: comprobación GitHub, extracción del SHA-256, descarga verificada e instalador silencioso.
 - Autenticación: cuenta XD (Firebase), flujo Google con puente loopback y nonce, DPAPI, handoff `xdlauncher://`.
 - Interfaz: 10 temas, acentos, fondos, animaciones, navegación, toasts globales, persistencia atómica de ajustes.
-- Diagnóstico: LogService con rotación, manejadores globales de excepciones, `--selftest`.
+- Diagnóstico: LogService con rotación y redacción de credenciales, manejadores globales de excepciones, `--selftest`.
 
 ### INCOMPLETO
 - Gestión de perfiles Java: todos los campos principales editables (memoria, Java, directorio, loader y argumentos JVM), duplicado de perfiles y persistencia aislada verificada.
@@ -28,7 +28,7 @@
 - Mobile: calibración con letterbox imprecisa e instalación de APK no implementada.
 - Descargas: sin cola concurrente limitada; la verificación SHA-256 sigue limitada a updates y scrcpy.
 - Actualizaciones: sin ajustes de UI, reintento ni recuperación/rollback.
-- Autenticación: la pila Microsoft no es alcanzable desde la UI; la renovación de token no tiene temporizador.
+- Autenticación: la pila Microsoft no es alcanzable desde la UI; la renovación programada de token sigue pendiente (los tokens ya no se escriben en logs).
 - Pruebas: `--selftest` son pruebas de integración con servicios reales; no hay proyecto de pruebas unitarias.
 
 ### NO IMPLEMENTADO
@@ -52,6 +52,11 @@
 Cada entrega: analizar → listar archivos → implementar → compilar → ejecutar `--selftest` → verificar regresiones → documentar.
 
 ## Registro de cambios
+
+### Fase 7, entrega 1 — Credenciales fuera de los registros
+- `Services/LogService.cs`: redacción de JWT, tokens Bearer y parámetros `access_token`, `id_token`, `refresh_token`, `auth_session` antes de escribir cada línea.
+- `Services/SelfTestService.cs`: prueba [30] determinista de redacción.
+- Verificación: build 0 errores; `--selftest` correcto con 30 comprobaciones.
 
 ### Fase 6, entrega 1 — Pausa, reanudación y ETA
 - `Models/Models.cs` (`DownloadItem`): cálculo real de velocidad y ETA, `MarkPaused`, botones `CanPause`/`CanResume` y limpieza en `Reset`.

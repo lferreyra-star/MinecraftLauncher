@@ -1029,6 +1029,23 @@ public sealed class SelfTestService
         }
 
         Line(string.Empty);
+        Line("[30] Redacción de credenciales en registros");
+        try
+        {
+            var sample = "Bearer eyJhbGciOi.token.firma id_token=abc123 refresh_token=xyz auth_session=sesion";
+            var scrubbed = LogService.Scrub(sample);
+            if (scrubbed.Contains("abc123") || scrubbed.Contains("xyz") ||
+                scrubbed.Contains("sesion") || scrubbed.Contains("token.firma"))
+                throw new InvalidOperationException("Una credencial no fue redactada en el registro.");
+            Pass("Tokens JWT, Bearer y parámetros de sesión redactados en los logs.");
+        }
+        catch (Exception ex)
+        {
+            Fail("Error redactando credenciales: " + ex.Message);
+            failures++;
+        }
+
+        Line(string.Empty);
         Line("========================================");
         Line(failures == 0
             ? "RESULTADO: correcto (las funciones que requieren Minecraft se omiten si no está instalado)."
