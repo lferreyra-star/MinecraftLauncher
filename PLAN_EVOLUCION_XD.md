@@ -11,7 +11,7 @@
 ## Inventario de funcionalidades
 
 ### FUNCIONANDO
-- Java: manifiesto oficial Mojang, instalación de versiones con verificación SHA-1, librerías/natives, Fabric, lanzamiento real, workspaces Premium/No-Premium aislados, perfiles persistentes.
+- Java: manifiesto oficial Mojang, instalación de versiones con verificación SHA-1, librerías/natives, Fabric, Forge (instalador oficial ejecutado, versión derivada y argumentos heredados), lanzamiento real, workspaces Premium/No-Premium aislados, perfiles persistentes.
 - Mods: cliente Modrinth real, búsqueda paginada, instalación con hash, dependencias obligatorias, activar/desactivar, actualización, biblioteca por perfil, modpacks `.mrpack`.
 - Bedrock: detección mediante PackageManager, verificación de componentes, lanzamiento COM con respaldo de shell, importación y eliminación de complementos.
 - Mobile Connect: enumeración ADB, conexión/pairing Wi-Fi, captura de pantalla, scrcpy real, inyección táctil, inicialización y cierre conectados al ciclo de vida.
@@ -22,7 +22,7 @@
 - Diagnóstico: LogService con rotación, manejadores globales de excepciones, `--selftest`.
 
 ### INCOMPLETO
-- Forge/NeoForge/Quilt: se resuelven y descargan sus instaladores, pero el launcher no los ejecuta ni crea la versión derivada.
+- NeoForge/Quilt: no tienen instalador ejecutado por el launcher todavía. Forge ya está completo y probado.
 - Perfiles Java: falta duplicar perfiles, argumentos JVM por perfil y selector de workspace enlazado.
 - Bedrock: sin toggle de complementos, administrador de mundos ni copias de seguridad; la comprobación de versión es heurística.
 - Mobile: auto-reconexión cosmética, mapeo táctil sin foco real, calibración con letterbox imprecisa.
@@ -53,6 +53,14 @@ Cada entrega: analizar → listar archivos → implementar → compilar → ejec
 
 ## Registro de cambios
 
+### Fase 2, entrega 1 — Forge real
+- `Services/LoaderInstallerService.cs`: resolvedor de Forge reutilizable.
+- `Services/JavaService.cs`: `ForgeVersionId`, `InstallForgeAsync` (SHA-1 del maven, ejecución del instalador oficial con Java, `launcher_profiles.json`, fusión de librerías/argumentos/logging del padre) e `InstallAsync` ya verifica hashes publicados.
+- `ViewModels/JavaViewModel.cs`: Forge en `ModLoaderOptions`, estado de versión derivada, comando único "Instalar cargador", instalación automática al instalar la versión y preparación antes de jugar; se eliminó el retroceso silencioso a Vanilla.
+- `Views/JavaView.xaml`: botón "INSTALAR CARGADOR".
+- `Services/SelfTestService.cs` + `App.xaml.cs`: prueba [21] determinista y flag `--forge-test` con instalación aislada de Forge 1.16.5.
+- Verificación: build 0 errores; `--selftest` correcto; `--forge-test` → `Forge 36.2.34 instalado como 1.16.5-forge-36.2.34 · bibliotecas 67 · argumentos heredados`.
+
 ### Fase 1, entrega 1 — base estable
 - `Core/Commands.cs`: `NavigationItem` inicializa sus propiedades no anulables, eliminando advertencias CS8618.
 - `ViewModels/HomeViewModel.cs`: selección de banner robusta ante parámetro nulo.
@@ -72,4 +80,12 @@ Cada entrega: analizar → listar archivos → implementar → compilar → ejec
 
 ## Pendiente para las próximas entregas
 
-Forge/NeoForge/Quilt reales, duplicado de perfiles y argumentos JVM, mundo/backups Bedrock, foco táctil y transferencia de archivos, gestor de descargas con pausa/ETA, rollback de updates, renovación de tokens, módulos XD, proyecto de pruebas unitarias y revisión de contraste/reduced-motion.
+NeoForge y Quilt reales, duplicado de perfiles y argumentos JVM, mundo/backups Bedrock, foco táctil y transferencia de archivos, gestor de descargas con pausa/ETA, rollback de updates, renovación de tokens, módulos XD, proyecto de pruebas unitarias y revisión de contraste/reduced-motion.
+
+## Comandos de verificación
+
+```bat
+dotnet build src/XDLauncher/XDLauncher.csproj -c Debug -p:Platform=x64
+MinecraftLauncher.exe --selftest
+MinecraftLauncher.exe --forge-test
+```

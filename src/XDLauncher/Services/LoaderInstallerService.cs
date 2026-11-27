@@ -171,8 +171,8 @@ public sealed class LoaderInstallerService
         }
     }
 
-    private static async Task<LoaderInstallerResolution> ResolveForgeAsync(
-        string gameVersion, CancellationToken cancellationToken)
+    public async Task<LoaderInstallerResolution> ResolveForgeAsync(
+        string gameVersion, CancellationToken cancellationToken = default)
     {
         var json = await Client.GetStringAsync(ForgePromotionsUrl, cancellationToken);
         using var document = JsonDocument.Parse(json);

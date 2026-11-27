@@ -35,6 +35,14 @@ public partial class App : Application
             return;
         }
 
+        if (e.Args.Any(arg => arg.Equals("--forge-test", StringComparison.OrdinalIgnoreCase)))
+        {
+            TryAttachToParentConsole();
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            Shutdown(await new SelfTestService().RunForgeInstallIntegrationAsync());
+            return;
+        }
+
 
 
         SessionHandoff.RegisterProtocol();

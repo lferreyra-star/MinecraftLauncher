@@ -69,7 +69,7 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
 
         Filters = ["Todas", "Release", "Snapshot", "Antiguas", "Instaladas"];
         SortOptions = ["Fecha (reciente)", "Fecha (antigua)", "Número de versión"];
-        ModLoaderOptions = [JavaModLoaders.Vanilla, JavaModLoaders.Fabric];
+        ModLoaderOptions = [JavaModLoaders.Vanilla, JavaModLoaders.Fabric, JavaModLoaders.Forge];
 
         RefreshCommand = new AsyncRelayCommand(() => RefreshAsync(force: true),
             () => !IsBusy && !IsLoading, ShowError);
@@ -94,6 +94,10 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
         InstallFabricCommand = new AsyncRelayCommand(InstallSelectedFabricAsync,
             () => SelectedVersion is { IsInstalled: true } && ActiveProfile?.ModLoader == JavaModLoaders.Fabric &&
                   !IsSelectedFabricReady && !IsBusy, ShowError);
+        InstallLoaderCommand = new AsyncRelayCommand(InstallSelectedLoaderAsync,
+            () => SelectedVersion is { IsInstalled: true } && !IsBusy &&
+                  ((ActiveProfile?.ModLoader == JavaModLoaders.Fabric && !IsSelectedFabricReady) ||
+                   (ActiveProfile?.ModLoader == JavaModLoaders.Forge && !IsSelectedForgeReady)), ShowError);
         DetectJavaCommand = new AsyncRelayCommand(DetectJavaAsync, () => !IsDetectingJava && !IsBusy);
         SelectWorkspaceCommand = new RelayCommand(parameter =>
         {
@@ -137,6 +141,7 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
     public RelayCommand CancelCommand { get; }
     public RelayCommand CloseGameCommand { get; }
     public AsyncRelayCommand InstallFabricCommand { get; }
+    public AsyncRelayCommand InstallLoaderCommand { get; }
     public AsyncRelayCommand DetectJavaCommand { get; }
     public RelayCommand SelectWorkspaceCommand { get; }
     public RelayCommand BrowseJavaCommand { get; }
@@ -340,6 +345,24 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
     public bool IsSelectedFabricPending => SelectedVersion is { IsInstalled: true } &&
         ActiveProfile?.ModLoader == JavaModLoaders.Fabric && !IsSelectedFabricReady;
 
+    public string ForgeLoaderVersion => ActiveProfile?.ModLoader == JavaModLoaders.Forge
+        ? ActiveProfile.LoaderVersion
+        : string.Empty;
+
+    public string ForgeLoaderLabel => string.IsNullOrWhiteSpace(ForgeLoaderVersion)
+        ? "No instalado"
+        : ForgeLoaderVersion;
+
+    public string SelectedForgeVersionId => SelectedVersion is null || string.IsNullOrWhiteSpace(ForgeLoaderVersion)
+        ? string.Empty
+        : JavaService.ForgeVersionId(SelectedVersion.Id, ForgeLoaderVersion);
+
+    public bool IsSelectedForgeReady => !string.IsNullOrWhiteSpace(SelectedForgeVersionId) &&
+        ActiveService.IsInstalled(SelectedForgeVersionId);
+
+    public bool IsSelectedForgePending => SelectedVersion is { IsInstalled: true } &&
+        ActiveProfile?.ModLoader == JavaModLoaders.Forge && !IsSelectedForgeReady;
+
     public string PrimaryActionLabel
     {
         get
@@ -352,6 +375,8 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
                 return "INSTALAR VERSIÓN";
             if (IsSelectedFabricPending)
                 return "INSTALAR FABRIC Y JUGAR";
+            if (IsSelectedForgePending)
+                return "INSTALAR FORGE Y JUGAR";
             return "JUGAR MINECRAFT JAVA";
         }
     }
@@ -372,6 +397,8 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
                 return "Instala la versión seleccionada para habilitar JUGAR.";
             if (IsSelectedFabricPending)
                 return "Instala Fabric para este perfil antes de jugar.";
+            if (IsSelectedForgePending)
+                return "Instala Forge para este perfil antes de jugar.";
             if (AccountWarningVisible)
                 return "Inicia sesión con Microsoft para usar el workspace Premium.";
             return "Listo para jugar.";
@@ -479,18 +506,26 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
         set
         {
             var profile = ActiveProfile;
-            if (profile is null || value is not (JavaModLoaders.Vanilla or JavaModLoaders.Fabric))
+            if (profile is null || value is not (JavaModLoaders.Vanilla or JavaModLoaders.Fabric or JavaModLoaders.Forge))
                 return;
             if (profile.ModLoader == value)
                 return;
             profile.ModLoader = value;
             if (value == JavaModLoaders.Vanilla)
+            {
                 profile.FabricLoaderVersion = string.Empty;
+                profile.LoaderVersion = string.Empty;
+            }
             ActiveStore.SaveProfile(profile);
             ApplyEntryMetadata(SelectedVersion!);
             OnPropertyChanged();
             OnPropertyChanged(nameof(FabricLoaderVersion));
             OnPropertyChanged(nameof(FabricLoaderLabel));
+            OnPropertyChanged(nameof(ForgeLoaderVersion));
+            OnPropertyChanged(nameof(ForgeLoaderLabel));
+            OnPropertyChanged(nameof(SelectedForgeVersionId));
+            OnPropertyChanged(nameof(IsSelectedForgePending));
+            OnPropertyChanged(nameof(IsSelectedForgeReady));
             OnPropertyChanged(nameof(IsSelectedFabricPending));
             OnPropertyChanged(nameof(IsSelectedFabricReady));
             OnPropertyChanged(nameof(SelectedProfileSummary));
@@ -658,9 +693,25 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
                 catch (Exception ex)
                 {
                     LogService.Warn("No se pudo instalar Fabric: " + ex.Message);
-                    profile.ModLoader = JavaModLoaders.Vanilla;
-                    profile.FabricLoaderVersion = string.Empty;
-                    ToastHub.Warning("La versión vanilla se instaló, pero Fabric no pudo instalarse. Se configuró Vanilla.");
+                    ToastHub.Warning("La versión vanilla se instaló, pero Fabric no pudo instalarse. Usa «Instalar cargador» para reintentar.");
+                }
+            }
+            else if (profile.ModLoader == JavaModLoaders.Forge)
+            {
+                try
+                {
+                    var loader = await ActiveService.InstallForgeAsync(entry.Id,
+                        NullIfEmpty(profile.JavaPath ?? string.Empty), progress, _operationCts.Token);
+                    profile.LoaderVersion = loader;
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    LogService.Warn("No se pudo instalar Forge: " + ex.Message);
+                    ToastHub.Warning("La versión vanilla se instaló, pero Forge no pudo instalarse. Usa «Instalar cargador» para reintentar.");
                 }
             }
 
@@ -745,6 +796,58 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
         }
     }
 
+    private Task InstallSelectedLoaderAsync()
+        => ActiveProfile?.ModLoader == JavaModLoaders.Forge
+            ? InstallSelectedForgeAsync()
+            : InstallSelectedFabricAsync();
+
+    private async Task InstallSelectedForgeAsync()
+    {
+        var entry = SelectedVersion;
+        if (entry is null || !entry.IsInstalled)
+            return;
+
+        var profile = ActiveStore.GetOrCreate(entry.Id);
+        if (profile.ModLoader != JavaModLoaders.Forge)
+            return;
+
+        entry.IsBusy = true;
+        _operationCts = new CancellationTokenSource();
+        BeginOperation("Instalando Forge…", entry.Id);
+        StatusMessage = $"Instalando Forge para {entry.Id}…";
+        var progress = CreateProgress();
+
+        try
+        {
+            var loader = await ActiveService.InstallForgeAsync(entry.Id,
+                NullIfEmpty(profile.JavaPath ?? string.Empty), progress, _operationCts.Token);
+            profile.LoaderVersion = loader;
+            ActiveStore.SaveProfile(profile);
+            entry.IsInstalled = true;
+            ApplyEntryMetadata(entry);
+            RefreshView();
+            StatusMessage = $"Forge {profile.LoaderVersion} listo para {entry.Id}.";
+            ToastHub.Success("Forge instalado.");
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = "Instalación de Forge cancelada.";
+            ToastHub.Warning("Instalación de Forge cancelada.");
+        }
+        catch (Exception ex)
+        {
+            LogService.Error(ex, "No se pudo instalar Forge para " + entry.Id);
+            StatusMessage = "No se pudo instalar Forge.";
+            _dialogs.ShowError("No se pudo instalar Forge",
+                $"No se pudo instalar el cargador de Forge para {entry.Id}.{Environment.NewLine}{Environment.NewLine}{ex.Message}");
+        }
+        finally
+        {
+            entry.IsBusy = false;
+            EndOperation();
+        }
+    }
+
     private async Task PlayAsync(JavaVersionEntry? entry)
     {
         if (entry is null || !entry.IsInstalled)
@@ -779,6 +882,30 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
                     StatusMessage = "No se pudo instalar Fabric antes de jugar.";
                     _dialogs.ShowError("No se pudo preparar Fabric",
                         $"No se pudo instalar Fabric para {entry.Id}.{Environment.NewLine}{Environment.NewLine}{ex.Message}");
+                    return;
+                }
+            }
+
+            if (profile.ModLoader == JavaModLoaders.Forge && !IsSelectedForgeReady)
+            {
+                try
+                {
+                    var loader = await ActiveService.InstallForgeAsync(entry.Id,
+                        NullIfEmpty(profile.JavaPath ?? string.Empty), progress, _operationCts.Token);
+                    profile.LoaderVersion = loader;
+                    ActiveStore.SaveProfile(profile);
+                    ApplyEntryMetadata(entry);
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    LogService.Error(ex, "No se pudo preparar Forge para " + entry.Id);
+                    StatusMessage = "No se pudo instalar Forge antes de jugar.";
+                    _dialogs.ShowError("No se pudo preparar Forge",
+                        $"No se pudo instalar Forge para {entry.Id}.{Environment.NewLine}{Environment.NewLine}{ex.Message}");
                     return;
                 }
             }
@@ -842,7 +969,7 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
                 launchVersionId,
                 session,
                 profile.MemoryMb,
-                NullIfEmpty(profile.JavaPath),
+                NullIfEmpty(profile.JavaPath ?? string.Empty),
                 progress,
                 _operationCts.Token,
                 gameDirectory);
@@ -1037,15 +1164,25 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
                 : "Fabric (pendiente)";
         }
 
+        if (profile?.ModLoader == JavaModLoaders.Forge)
+        {
+            var forgeId = JavaService.ForgeVersionId(entry.Id, profile.LoaderVersion);
+            return ActiveService.IsInstalled(forgeId)
+                ? JavaModLoaders.Forge
+                : "Forge (pendiente)";
+        }
+
         return JavaModLoaders.Vanilla;
     }
 
     private string GetLaunchVersionId(JavaVersionEntry entry)
     {
         var profile = ActiveStore.Find(entry.Id);
-        return profile?.ModLoader == JavaModLoaders.Fabric
-            ? JavaService.FabricVersionId(entry.Id)
-            : entry.Id;
+        if (profile?.ModLoader == JavaModLoaders.Fabric)
+            return JavaService.FabricVersionId(entry.Id);
+        if (profile?.ModLoader == JavaModLoaders.Forge && !string.IsNullOrWhiteSpace(profile.LoaderVersion))
+            return JavaService.ForgeVersionId(entry.Id, profile.LoaderVersion);
+        return entry.Id;
     }
 
     private bool IsVersionRunning(string versionId)
@@ -1111,6 +1248,11 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsSelectedRunning));
         OnPropertyChanged(nameof(IsSelectedFabricPending));
         OnPropertyChanged(nameof(IsSelectedFabricReady));
+        OnPropertyChanged(nameof(ForgeLoaderVersion));
+        OnPropertyChanged(nameof(ForgeLoaderLabel));
+        OnPropertyChanged(nameof(SelectedForgeVersionId));
+        OnPropertyChanged(nameof(IsSelectedForgePending));
+        OnPropertyChanged(nameof(IsSelectedForgeReady));
         OnPropertyChanged(nameof(SelectedVersionLabel));
         OnPropertyChanged(nameof(SelectedVersionType));
         OnPropertyChanged(nameof(SelectedVersionDate));
@@ -1142,6 +1284,7 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
         CancelCommand.RaiseCanExecuteChanged();
         CloseGameCommand.RaiseCanExecuteChanged();
         InstallFabricCommand.RaiseCanExecuteChanged();
+        InstallLoaderCommand.RaiseCanExecuteChanged();
         DetectJavaCommand.RaiseCanExecuteChanged();
         OnPropertyChanged(nameof(CanLaunch));
         OnPropertyChanged(nameof(LaunchHint));

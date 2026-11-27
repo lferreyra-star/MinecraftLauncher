@@ -43,6 +43,10 @@ public sealed class JavaService
     public JavaWorkspace Workspace => _workspace;
     public string ManifestCachePath => _workspace.CacheManifestFile;
     public static string FabricVersionId(string baseVersionId) => baseVersionId + "-fabric";
+    public static string ForgeVersionId(string baseVersionId, string loaderVersion)
+        => string.IsNullOrWhiteSpace(loaderVersion)
+            ? baseVersionId
+            : $"{baseVersionId}-forge-{loaderVersion}";
 
     public bool IsInstalled(string versionId)
     {
@@ -546,6 +550,146 @@ public sealed class JavaService
         {
             throw new InvalidOperationException("No se pudo combinar la versión con Fabric: " + ex.Message, ex);
         }
+    }
+
+    /// <summary>
+    /// Ejecuta el instalador oficial de Forge contra este workspace y crea una versión derivada
+    /// con las bibliotecas y argumentos de la versión base heredada.
+    /// </summary>
+    public async Task<string> InstallForgeAsync(string baseVersionId, string? preferredJavaPath = null,
+        IProgress<JavaInstallProgress>? progress = null, CancellationToken cancellationToken = default)
+    {
+        var baseDirectory = Path.Combine(_workspace.VersionsDirectory, baseVersionId);
+        var baseJsonPath = Path.Combine(baseDirectory, baseVersionId + ".json");
+        var baseJarPath = Path.Combine(baseDirectory, baseVersionId + ".jar");
+        if (!File.Exists(baseJsonPath) || !File.Exists(baseJarPath))
+            throw new InvalidOperationException("Instala primero la versión vanilla en este workspace.");
+
+        progress?.Report(new JavaInstallProgress
+        {
+            Stage = "Consultando Forge",
+            Detail = baseVersionId,
+            Current = 0,
+            Total = 1
+        });
+
+        var resolution = await new LoaderInstallerService().ResolveForgeAsync(baseVersionId, cancellationToken);
+        var installersDirectory = Path.Combine(_workspace.Root, "installers");
+        Directory.CreateDirectory(installersDirectory);
+        var installerPath = Path.Combine(installersDirectory, resolution.FileName);
+
+        await DownloadService.DownloadAsync(resolution.DownloadUrl, installerPath, null, cancellationToken);
+        var publishedHash = await DownloadService.TryDownloadTextAsync(
+            resolution.DownloadUrl + ".sha1", cancellationToken);
+        var expected = ExtractSha1(publishedHash);
+        if (expected is null)
+            throw new InvalidOperationException("Forge no publicó un SHA-1 verificable para este instalador.");
+        var actual = await ComputeSha1Async(installerPath, cancellationToken);
+        if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
+        {
+            File.Delete(installerPath);
+            throw new InvalidOperationException("El instalador de Forge no coincide con el SHA-1 publicado.");
+        }
+
+        var runtime = await FindJavaAsync(GetRequiredJavaMajor(baseVersionId), preferredJavaPath,
+            progress, cancellationToken)
+            ?? throw new InvalidOperationException("No hay un Java compatible para ejecutar el instalador de Forge.");
+
+        progress?.Report(new JavaInstallProgress
+        {
+            Stage = "Ejecutando instalador de Forge",
+            Detail = resolution.VersionLabel,
+            Current = 0,
+            Total = 1
+        });
+
+        var launcherProfiles = Path.Combine(_workspace.Root, "launcher_profiles.json");
+        if (!File.Exists(launcherProfiles))
+            await File.WriteAllTextAsync(launcherProfiles, "{\"profiles\":{}}", cancellationToken);
+
+        var arguments = $"-jar \"{installerPath}\" --installClient \"{_workspace.Root}\"";
+        var result = await ProcessRunner.RunAsync(runtime.Path, arguments, _workspace.Root,
+            TimeSpan.FromMinutes(5), null, cancellationToken);
+        if (!result.Success)
+            throw new InvalidOperationException("El instalador de Forge terminó con error: " + result.Combined);
+
+        var derivedId = ForgeVersionId(baseVersionId, resolution.VersionLabel);
+        var derivedDirectory = Path.Combine(_workspace.VersionsDirectory, derivedId);
+        var derivedJsonPath = Path.Combine(derivedDirectory, derivedId + ".json");
+        if (!File.Exists(derivedJsonPath))
+            throw new InvalidOperationException(
+                $"El instalador de Forge no creó la versión {derivedId}. {result.Combined}");
+
+        await MergeParentIntoDerivedAsync(baseJsonPath, baseJarPath, derivedJsonPath,
+            Path.Combine(derivedDirectory, derivedId + ".jar"), cancellationToken);
+
+        progress?.Report(new JavaInstallProgress
+        {
+            Stage = "Instalando bibliotecas de Forge",
+            Detail = derivedId,
+            Current = 0,
+            Total = 1
+        });
+        await InstallAsync(derivedId, progress, cancellationToken);
+        return resolution.VersionLabel;
+    }
+
+    private static async Task MergeParentIntoDerivedAsync(string baseJsonPath, string baseJarPath,
+        string derivedJsonPath, string derivedJarPath, CancellationToken cancellationToken)
+    {
+        var derived = JsonNode.Parse(await File.ReadAllTextAsync(derivedJsonPath, cancellationToken))?.AsObject()
+            ?? throw new InvalidOperationException("La versión de Forge generada no es JSON válido.");
+        var parent = JsonNode.Parse(await File.ReadAllTextAsync(baseJsonPath, cancellationToken))?.AsObject()
+            ?? throw new InvalidOperationException("La versión base no es JSON válido.");
+
+        if (derived["libraries"] is not JsonArray derivedLibraries)
+        {
+            derivedLibraries = new JsonArray();
+            derived["libraries"] = derivedLibraries;
+        }
+        var names = new HashSet<string>(
+            derivedLibraries.Select(item => item?["name"]?.GetValue<string>() ?? string.Empty),
+            StringComparer.OrdinalIgnoreCase);
+        if (parent["libraries"] is JsonArray parentLibraries)
+        {
+            foreach (var library in parentLibraries)
+            {
+                var name = library?["name"]?.GetValue<string>();
+                if (!string.IsNullOrWhiteSpace(name) && names.Add(name))
+                    derivedLibraries.Add(library!.DeepClone());
+            }
+        }
+
+        if (derived["arguments"] is not JsonObject derivedArguments)
+        {
+            derivedArguments = new JsonObject();
+            derived["arguments"] = derivedArguments;
+        }
+        if (parent["arguments"] is JsonObject parentArguments)
+        {
+            foreach (var key in new[] { "jvm", "game" })
+            {
+                if (parentArguments[key] is not JsonArray parentValues)
+                    continue;
+                var combined = new JsonArray();
+                if (derivedArguments[key] is JsonArray existing)
+                {
+                    foreach (var value in existing)
+                        combined.Add(value?.DeepClone());
+                }
+                foreach (var value in parentValues)
+                    combined.Add(value?.DeepClone());
+                derivedArguments[key] = combined;
+            }
+        }
+
+        if ((derived["logging"] is not JsonObject derivedLogging || derivedLogging.Count == 0) &&
+            parent["logging"] is JsonObject parentLogging)
+            derived["logging"] = parentLogging.DeepClone();
+
+        await File.WriteAllTextAsync(derivedJsonPath,
+            derived.ToJsonString(new JsonSerializerOptions { WriteIndented = true }), cancellationToken);
+        File.Copy(baseJarPath, derivedJarPath, true);
     }
 
     private async Task InstallAssetsAsync(JsonElement root, IProgress<JavaInstallProgress>? progress,

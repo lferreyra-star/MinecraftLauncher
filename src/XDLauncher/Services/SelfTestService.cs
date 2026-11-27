@@ -765,6 +765,23 @@ public sealed class SelfTestService
         }
 
         Line(string.Empty);
+        Line("[21] Identidad de versiones Forge");
+        try
+        {
+            var derived = JavaService.ForgeVersionId("1.20.1", "47.4.28");
+            if (!string.Equals(derived, "1.20.1-forge-47.4.28", StringComparison.Ordinal))
+                throw new InvalidOperationException("La versión derivada de Forge no sigue el formato oficial: " + derived);
+            if (!string.Equals(JavaService.ForgeVersionId("1.20.1", string.Empty), "1.20.1", StringComparison.Ordinal))
+                throw new InvalidOperationException("Una versión sin cargador no debe derivarse.");
+            Pass("Versión derivada de Forge coherente con el instalador oficial.");
+        }
+        catch (Exception ex)
+        {
+            Fail("Error en la identidad de versiones Forge: " + ex.Message);
+            failures++;
+        }
+
+        Line(string.Empty);
         Line("========================================");
         Line(failures == 0
             ? "RESULTADO: correcto (las funciones que requieren Minecraft se omiten si no está instalado)."
@@ -785,6 +802,66 @@ public sealed class SelfTestService
 
         Console.WriteLine(report);
         return failures == 0 ? 0 : 2;
+    }
+
+    /// <summary>Prueba de integración aislada: instala Forge en un workspace temporal.</summary>
+    public async Task<int> RunForgeInstallIntegrationAsync(CancellationToken cancellationToken = default)
+    {
+        Console.WriteLine("XD Launcher · instalación aislada de Forge");
+        Console.WriteLine("==========================================");
+        var tempRoot = Path.Combine(Paths.CacheDirectory,
+            "forge-integration-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromMinutes(12));
+
+            var workspace = new JavaWorkspace(JavaWorkspaceKind.NoPremium, tempRoot);
+            workspace.EnsureDirectories();
+            var java = new JavaService(workspace);
+
+            Console.WriteLine("Instalando Minecraft 1.16.5 en workspace temporal…");
+            await java.InstallAsync("1.16.5", null, timeout.Token);
+
+            Console.WriteLine("Ejecutando instalador oficial de Forge…");
+            var loaderVersion = await java.InstallForgeAsync("1.16.5", null, null, timeout.Token);
+            var derivedId = JavaService.ForgeVersionId("1.16.5", loaderVersion);
+            if (!java.IsInstalled(derivedId))
+                throw new InvalidOperationException("No se creó la versión derivada " + derivedId + ".");
+
+            var derivedPath = Path.Combine(workspace.VersionsDirectory, derivedId, derivedId + ".json");
+            var basePath = Path.Combine(workspace.VersionsDirectory, "1.16.5", "1.16.5.json");
+            using var derivedJson = JsonDocument.Parse(File.ReadAllText(derivedPath));
+            using var baseJson = JsonDocument.Parse(File.ReadAllText(basePath));
+            var derivedLibraries = derivedJson.RootElement.GetProperty("libraries").GetArrayLength();
+            var baseLibraries = baseJson.RootElement.GetProperty("libraries").GetArrayLength();
+            if (derivedLibraries < baseLibraries)
+                throw new InvalidOperationException("La versión derivada perdió bibliotecas de la versión base.");
+            var gameArguments = derivedJson.RootElement.GetProperty("arguments").GetProperty("game");
+            if (!gameArguments.EnumerateArray().Any(item => item.GetString() == "--username"))
+                throw new InvalidOperationException("La versión derivada no conservó los argumentos del juego base.");
+
+            Console.WriteLine($"[OK] Forge {loaderVersion} instalado como {derivedId} · bibliotecas {derivedLibraries} · argumentos heredados.");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("[ERROR] " + ex.Message);
+            LogService.Error(ex, "Falló la prueba de integración de Forge.");
+            return 2;
+        }
+        finally
+        {
+            try
+            {
+                if (Directory.Exists(tempRoot))
+                    Directory.Delete(tempRoot, true);
+            }
+            catch
+            {
+                Console.WriteLine("El directorio temporal se limpiará en el próximo inicio.");
+            }
+        }
     }
 
     private static bool IsElevated()
