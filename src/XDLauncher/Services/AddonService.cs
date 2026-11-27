@@ -26,6 +26,55 @@ public sealed class AddonService
 
     public IReadOnlyList<string> SupportedFileExtensions => SupportedExtensions;
 
+    public string DisabledDirectory => Path.Combine(Paths.LibraryDirectory, "disabled");
+
+    /// <summary>
+    /// Activa o desactiva un complemento moviéndolo entre la carpeta oficial de Minecraft
+    /// y la carpeta de desactivados del launcher. Nunca elimina contenido.
+    /// </summary>
+    public void SetEnabled(AddonItem item, bool enabled, string channel,
+        string? comMojangRoot = null, string? disabledRoot = null)
+    {
+        if (enabled && item.Category == AddonCategory.Addon)
+            throw new InvalidOperationException("Los paquetes .mcaddon deben importarse desde la biblioteca.");
+
+        var source = item.IsInstalled ? item.FolderPath : item.SourceFile;
+        if (string.IsNullOrWhiteSpace(source))
+            throw new InvalidOperationException("El complemento no tiene una ruta conocida.");
+        var isDirectory = Directory.Exists(source);
+        if (!isDirectory && !File.Exists(source))
+            throw new InvalidOperationException("El archivo del complemento ya no existe.");
+
+        var name = Path.GetFileName(source.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        string destinationRoot;
+        if (enabled)
+        {
+            var root = comMojangRoot ?? Paths.GetComMojangPathOrExpected(
+                channel == "Preview" ? Paths.PreviewPackageFamily : Paths.RetailPackageFamily);
+            destinationRoot = Path.Combine(root, FolderFor(item.Category));
+        }
+        else
+        {
+            destinationRoot = disabledRoot ?? DisabledDirectory;
+        }
+        Directory.CreateDirectory(destinationRoot);
+
+        var destination = Path.Combine(destinationRoot, name);
+        if (string.Equals(source, destination, StringComparison.OrdinalIgnoreCase))
+            return;
+        var suffix = 1;
+        while (File.Exists(destination) || Directory.Exists(destination))
+            destination = Path.Combine(destinationRoot, $"{name}_{suffix++}");
+
+        if (isDirectory)
+            Directory.Move(source, destination);
+        else
+            File.Move(source, destination, true);
+    }
+
+    private static string FolderFor(AddonCategory category)
+        => FolderCategories.FirstOrDefault(pair => pair.Value == category).Key ?? "resource_packs";
+
     public List<AddonItem> ScanInstalled()
     {
         var items = new List<AddonItem>();

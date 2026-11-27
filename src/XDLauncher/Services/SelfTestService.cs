@@ -925,6 +925,56 @@ public sealed class SelfTestService
         }
 
         Line(string.Empty);
+        Line("[27] Activación y desactivación de complementos");
+        var addonTemp = Path.Combine(Paths.CacheDirectory, "addon-toggle-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var installedRoot = Path.Combine(addonTemp, "com.mojang");
+            var disabledRoot = Path.Combine(addonTemp, "disabled");
+            var pack = Path.Combine(installedRoot, "resource_packs", "pack de prueba");
+            Directory.CreateDirectory(pack);
+            File.WriteAllText(Path.Combine(pack, "manifest.json"), "{}");
+
+            var service = new AddonService();
+            var installed = new AddonItem
+            {
+                Key = "pack",
+                Name = "Pack de prueba",
+                Category = AddonCategory.ResourcePack,
+                IsInstalled = true,
+                FolderPath = pack
+            };
+
+            service.SetEnabled(installed, false, "Retail", installedRoot, disabledRoot);
+            var disabledPath = Path.Combine(disabledRoot, "pack de prueba");
+            if (Directory.Exists(pack) || !Directory.Exists(disabledPath))
+                throw new InvalidOperationException("El complemento no se movió a desactivados.");
+
+            var disabled = new AddonItem
+            {
+                Key = "pack",
+                Name = "Pack de prueba",
+                Category = AddonCategory.ResourcePack,
+                FolderPath = disabledPath,
+                SourceFile = disabledPath
+            };
+            service.SetEnabled(disabled, true, "Retail", installedRoot, disabledRoot);
+            if (!Directory.Exists(pack) || Directory.Exists(disabledPath))
+                throw new InvalidOperationException("El complemento no se reactivó.");
+
+            Pass("Complemento desactivado y reactivado sin borrar archivos.");
+        }
+        catch (Exception ex)
+        {
+            Fail("Error probando activación de complementos: " + ex.Message);
+            failures++;
+        }
+        finally
+        {
+            try { if (Directory.Exists(addonTemp)) Directory.Delete(addonTemp, true); } catch { }
+        }
+
+        Line(string.Empty);
         Line("========================================");
         Line(failures == 0
             ? "RESULTADO: correcto (las funciones que requieren Minecraft se omiten si no está instalado)."

@@ -53,6 +53,8 @@ public sealed class AddonsViewModel : ObservableObject
             parameter => !IsBusy && parameter is AddonItem, OnError);
         DeleteItemCommand = new AsyncRelayCommand(DeleteItemAsync,
             parameter => !IsBusy && parameter is AddonItem, OnError);
+        ToggleCommand = new AsyncRelayCommand<AddonItem>(ToggleAsync,
+            parameter => !IsBusy && parameter is AddonItem, OnError);
         OpenItemCommand = new RelayCommand(OpenItem);
         OpenLibraryCommand = new RelayCommand(() => FileOps.OpenFolder(Paths.LibraryDirectory));
         OpenGameFolderCommand = new RelayCommand(OpenGameFolder);
@@ -96,6 +98,7 @@ public sealed class AddonsViewModel : ObservableObject
                 AddToLibraryCommand.RaiseCanExecuteChanged();
                 InstallItemCommand.RaiseCanExecuteChanged();
                 DeleteItemCommand.RaiseCanExecuteChanged();
+                ToggleCommand.RaiseCanExecuteChanged();
             }
         }
     }
@@ -122,6 +125,7 @@ public sealed class AddonsViewModel : ObservableObject
     public AsyncRelayCommand AddToLibraryCommand { get; }
     public AsyncRelayCommand InstallItemCommand { get; }
     public AsyncRelayCommand DeleteItemCommand { get; }
+    public AsyncRelayCommand<AddonItem> ToggleCommand { get; }
     public RelayCommand OpenItemCommand { get; }
     public RelayCommand OpenLibraryCommand { get; }
     public RelayCommand OpenGameFolderCommand { get; }
@@ -299,6 +303,26 @@ public sealed class AddonsViewModel : ObservableObject
                 ToastHub.Success($"'{item.Name}' se instaló en Minecraft.");
             else
                 ToastHub.Error("No se pudo instalar el complemento. Revisa el informe de importación.");
+        }
+        finally
+        {
+            IsBusy = false;
+            await RefreshAsync(force: true);
+        }
+    }
+
+    private async Task ToggleAsync(AddonItem? item)
+    {
+        if (item is null)
+            return;
+
+        IsBusy = true;
+        try
+        {
+            _addons.SetEnabled(item, !item.IsInstalled, GetChannel().ToString());
+            ToastHub.Success(item.IsInstalled
+                ? $"'{item.Name}' desactivado."
+                : $"'{item.Name}' activado.");
         }
         finally
         {

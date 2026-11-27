@@ -98,6 +98,7 @@
                                     <StackPanel Orientation="Horizontal">
                                         <Button Content="Abrir" Style="{StaticResource SecondaryButton}" Padding="10,6" FontSize="11" Command="{Binding DataContext.OpenItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
                                         <Button Content="Instalar" Style="{StaticResource PrimaryButton}" Padding="10,6" FontSize="11" Margin="4,0,0,0" Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}" Command="{Binding DataContext.InstallItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                                        <Button Content="{Binding IsInstalled, Converter={StaticResource BoolToText}, ConverterParameter=DESACTIVAR|ACTIVAR}" Style="{StaticResource SecondaryButton}" Padding="10,6" FontSize="11" Margin="4,0,0,0" Command="{Binding DataContext.ToggleCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
                                     </StackPanel>
                                     <Button Content="Eliminar" Style="{StaticResource DangerButton}" FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0" ToolTip="Eliminar archivo" Command="{Binding DataContext.DeleteItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
                                 </Grid>

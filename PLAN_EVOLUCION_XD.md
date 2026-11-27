@@ -13,7 +13,7 @@
 ### FUNCIONANDO
 - Java: manifiesto oficial Mojang, instalación de versiones con verificación SHA-1, librerías/natives, Fabric, Forge, NeoForge y Quilt (instaladores/perfiles oficiales ejecutados, versión derivada y argumentos heredados), lanzamiento real, workspaces Premium/No-Premium aislados, perfiles persistentes, gestor de resource packs/shaders/datapacks/mundos con backups y restauración.
 - Mods: cliente Modrinth real, búsqueda paginada, instalación con hash, dependencias obligatorias, activar/desactivar, actualización, biblioteca por perfil, modpacks `.mrpack`.
-- Bedrock: detección mediante PackageManager, verificación de componentes, lanzamiento COM con respaldo de shell, importación y eliminación de complementos, inventario de mundos con copias ZIP y restauración.
+- Bedrock: detección mediante PackageManager, verificación de componentes, lanzamiento COM con respaldo de shell, importación, eliminación, activación y desactivación de complementos, inventario de mundos con copias ZIP y restauración.
 - Mobile Connect: enumeración ADB, conexión/pairing Wi-Fi, captura de pantalla, scrcpy real, inyección táctil, inicialización y cierre conectados al ciclo de vida.
 - Descargas: reanudación por rangos HTTP, reintentos con retroceso, descarga atómica, errores tipificados.
 - Actualizaciones: comprobación GitHub, extracción del SHA-256, descarga verificada e instalador silencioso.
@@ -24,7 +24,7 @@
 ### INCOMPLETO
 - Gestión de perfiles Java: todos los campos principales editables (memoria, Java, directorio, loader y argumentos JVM), duplicado de perfiles y persistencia aislada verificada.
 - Perfiles Java: falta duplicar perfiles, argumentos JVM por perfil y selector de workspace enlazado.
-- Bedrock: sin toggle de complementos; la comprobación de versión es heurística.
+- Bedrock: la comprobación de versión es heurística (los complementos ya pueden activarse y desactivarse).
 - Mobile: auto-reconexión cosmética, mapeo táctil sin foco real, calibración con letterbox imprecisa.
 - Descargas: sin pausa real, ETA ni velocidad en la interfaz; sin cola concurrente.
 - Actualizaciones: sin ajustes de UI, reintento ni recuperación/rollback.
@@ -52,6 +52,12 @@
 Cada entrega: analizar → listar archivos → implementar → compilar → ejecutar `--selftest` → verificar regresiones → documentar.
 
 ## Registro de cambios
+
+### Fase 3, entrega 2 — Activación de complementos
+- `Services/AddonService.cs`: `SetEnabled` mueve packs entre la carpeta oficial de Minecraft y `library/disabled`, sin borrarlos; rechaza reactivar `.mcaddon` mediante movimiento simple.
+- `ViewModels/AddonsViewModel.cs` + `Views/AddonsView.xaml`: comando y botón "Activar/Desactivar" por complemento con recarga posterior.
+- `Services/SelfTestService.cs`: prueba [27] real de desactivación y reactivación en directorios temporales.
+- Verificación: build 0 errores; `--selftest` correcto con 27 comprobaciones.
 
 ### Fase 3, entrega 1 — Mundos Bedrock
 - `Services/Paths.cs`: directorio global `backups` para copias Bedrock.
