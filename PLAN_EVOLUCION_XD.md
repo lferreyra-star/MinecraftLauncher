@@ -4,8 +4,8 @@
 
 - SDK instalado: .NET 11.0.100. Destino: `net10.0-windows10.0.19041.0`, WPF, x64.
 - Proyectos: `src/XDLauncher/XDLauncher.csproj` (aplicación) y `tools/AssetGen/AssetGen.csproj` (herramienta de assets). Sin solución `.sln`, sin paquetes NuGet: solo BCL de .NET.
-- Compilación de referencia: `dotnet build src/XDLauncher/XDLauncher.csproj -c Debug -p:Platform=x64` → 0 errores, 0 advertencias.
-- Pruebas de referencia: `MinecraftLauncher.exe --selftest` → 19 comprobaciones, resultado correcto (dependen de red las pruebas [13]–[16] y [19]).
+- Compilación de referencia: `dotnet build src/XDLauncher/XDLauncher.csproj -c Debug -p:Platform=x64` → 0 errores; 6 advertencias preexistentes (`OnboardingWindow.Language` y `MainWindow.xaml.cs:79-80`).
+- Pruebas de referencia: `MinecraftLauncher.exe --selftest` → 20 comprobaciones, resultado correcto (dependen de red las pruebas [13]–[16] y [19]).
 - Versión actual: 1.3.9 (`XDLauncher.csproj:19`).
 
 ## Inventario de funcionalidades
@@ -58,7 +58,7 @@ Cada entrega: analizar → listar archivos → implementar → compilar → ejec
 - `ViewModels/HomeViewModel.cs`: selección de banner robusta ante parámetro nulo.
 - `ViewModels/ShellViewModel.cs`: flujo de actualización `async`/`await` de extremo a extremo; la confirmación se marshala al dispatcher sin recursión ni fire-and-forget.
 - `Services/SelfTestService.cs`: nueva prueba [20] determinista (normalización de loaders, saneamiento PII del diagnóstico, catálogo de instaladores).
-- Verificación: compilación 0 errores/0 advertencias; `--selftest` correcto.
+- Verificación: compilación con 0 errores (6 advertencias preexistentes); `--selftest` correcto, incluida la prueba [20].
 
 ### Entregas previas de estabilización (auditoría)
 - Lanzamiento Bedrock deja de informar éxito falso; regex del SHA-256 del release corregido.
