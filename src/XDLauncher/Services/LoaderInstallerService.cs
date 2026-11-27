@@ -81,7 +81,7 @@ public sealed class LoaderInstallerService
             Website = "https://files.minecraftforge.net/",
             IconGlyph = "\uE7B8",
             Badge = "FORGE",
-            Note = "El instalador se guarda en mods. Para activar Forge hay que ejecutarlo una vez desde esa carpeta.",
+            Note = "El instalador se guarda en mods. Para activar Forge usa «INSTALAR CARGADOR» en la pestaña Java.",
             FilePrefix = "forge-"
         },
         new LoaderInstallerItem
