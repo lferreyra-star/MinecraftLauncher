@@ -46,6 +46,7 @@ public static class Paths
     public static string CacheDirectory => Path.Combine(AppDataRoot, "cache");
     public static string ImagesCacheDirectory => Path.Combine(CacheDirectory, "images");
     public static string LibraryDirectory => Path.Combine(AppDataRoot, "library");
+    public static string BackupsDirectory => Path.Combine(AppDataRoot, "backups");
     public static string BackgroundsDirectory => Path.Combine(AppDataRoot, "backgrounds");
     public static string AvatarsDirectory => Path.Combine(AppDataRoot, "avatars");
     public static string AddonCacheDirectory => Path.Combine(CacheDirectory, "addons");
@@ -105,6 +106,7 @@ public static class Paths
         Directory.CreateDirectory(CacheDirectory);
         Directory.CreateDirectory(ImagesCacheDirectory);
         Directory.CreateDirectory(LibraryDirectory);
+        Directory.CreateDirectory(BackupsDirectory);
         Directory.CreateDirectory(BackgroundsDirectory);
         Directory.CreateDirectory(AvatarsDirectory);
         Directory.CreateDirectory(AddonCacheDirectory);

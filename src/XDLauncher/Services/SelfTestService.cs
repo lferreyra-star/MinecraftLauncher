@@ -888,6 +888,43 @@ public sealed class SelfTestService
         }
 
         Line(string.Empty);
+        Line("[26] Mundos Bedrock y copias de seguridad");
+        var bedrockTemp = Path.Combine(Paths.CacheDirectory, "bedrock-worlds-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var worlds = Path.Combine(bedrockTemp, "minecraftWorlds");
+            var backups = Path.Combine(bedrockTemp, "backups");
+            var world = Path.Combine(worlds, "Mundo Bedrock");
+            Directory.CreateDirectory(world);
+            File.WriteAllText(Path.Combine(world, "level.dat"), "datos");
+            File.WriteAllText(Path.Combine(world, "levelname.txt"), "Mi mundo");
+
+            var service = new BedrockWorldService();
+            var detected = service.List(worlds);
+            if (detected.Count != 1 || detected[0].Name != "Mi mundo")
+                throw new InvalidOperationException("No se detectó el mundo Bedrock por su levelname.txt.");
+
+            var backup = service.Backup(worlds, backups, detected[0]);
+            if (!File.Exists(backup))
+                throw new InvalidOperationException("No se creó la copia del mundo Bedrock.");
+
+            service.Restore(worlds, backups, backup, "Mundo restaurado");
+            if (!File.Exists(Path.Combine(worlds, "Mundo restaurado", "level.dat")))
+                throw new InvalidOperationException("No se restauró el mundo Bedrock.");
+
+            Pass("Mundos Bedrock listados, respaldados y restaurados en directorio temporal.");
+        }
+        catch (Exception ex)
+        {
+            Fail("Error probando mundos Bedrock: " + ex.Message);
+            failures++;
+        }
+        finally
+        {
+            try { if (Directory.Exists(bedrockTemp)) Directory.Delete(bedrockTemp, true); } catch { }
+        }
+
+        Line(string.Empty);
         Line("========================================");
         Line(failures == 0
             ? "RESULTADO: correcto (las funciones que requieren Minecraft se omiten si no está instalado)."

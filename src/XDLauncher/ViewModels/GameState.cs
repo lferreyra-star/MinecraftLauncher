@@ -13,6 +13,7 @@ public sealed class GameState : ObservableObject
     private readonly CatalogState _catalog;
     private readonly SettingsState _settings;
     private readonly DialogService _dialogs;
+    private readonly BedrockWorldService _worlds = new();
 
     private GameSnapshot _snapshot = new();
     private GameInstallation? _selected;
@@ -52,9 +53,29 @@ public sealed class GameState : ObservableObject
         });
         OpenInstallFolderCommand = new RelayCommand(OpenInstallFolder);
         OpenUserDataFolderCommand = new RelayCommand(OpenUserDataFolder);
+
+        Worlds = [];
+        RefreshWorldsCommand = new AsyncRelayCommand(RefreshWorldsAsync, () => !IsRefreshing, OnError);
+        BackupWorldCommand = new AsyncRelayCommand<JavaResourceEntry>(BackupWorldAsync,
+            item => item is not null, OnError);
+        RestoreWorldCommand = new AsyncRelayCommand(RestoreWorldAsync, () => !IsRefreshing, OnError);
+        OpenWorldsFolderCommand = new RelayCommand(OpenWorldsFolder);
     }
 
     public ObservableCollection<GameInstallation> Installations { get; }
+    public ObservableCollection<JavaResourceEntry> Worlds { get; }
+
+    public AsyncRelayCommand RefreshWorldsCommand { get; }
+    public AsyncRelayCommand<JavaResourceEntry> BackupWorldCommand { get; }
+    public AsyncRelayCommand RestoreWorldCommand { get; }
+    public RelayCommand OpenWorldsFolderCommand { get; }
+
+    private string _worldsStatus = "Mundos Bedrock: pulsa Actualizar para explorar.";
+    public string WorldsStatus
+    {
+        get => _worldsStatus;
+        private set => SetProperty(ref _worldsStatus, value);
+    }
 
     public GameInstallation? Selected
     {
@@ -335,6 +356,78 @@ public sealed class GameState : ObservableObject
         }
 
         FileOps.OpenFolder(path);
+    }
+
+    private InstallationChannel CurrentChannel
+        => Selected?.Channel ?? (_settings.Settings.PreferredChannel == "Preview"
+            ? InstallationChannel.Preview
+            : InstallationChannel.Retail);
+
+    public async Task RefreshWorldsAsync()
+    {
+        try
+        {
+            var directory = _worlds.WorldsDirectory(CurrentChannel);
+            var found = await Task.Run(() => _worlds.List(directory));
+            Worlds.Clear();
+            foreach (var world in found)
+                Worlds.Add(world);
+            WorldsStatus = Worlds.Count == 0
+                ? $"No hay mundos en {directory}."
+                : $"{Worlds.Count} mundo(s) en {directory}.";
+        }
+        catch (Exception ex)
+        {
+            OnError(ex);
+        }
+    }
+
+    private async Task BackupWorldAsync(JavaResourceEntry? world)
+    {
+        if (world is null)
+            return;
+        try
+        {
+            var backup = await Task.Run(() => _worlds.Backup(
+                _worlds.WorldsDirectory(CurrentChannel), _worlds.BackupsDirectory(CurrentChannel), world));
+            WorldsStatus = $"Copia creada: {backup}.";
+            ToastHub.Success($"Mundo '{world.Name}' respaldado.");
+            await RefreshWorldsAsync();
+        }
+        catch (Exception ex)
+        {
+            OnError(ex);
+        }
+    }
+
+    private async Task RestoreWorldAsync()
+    {
+        var files = _dialogs.PickZipFiles();
+        var file = files?.FirstOrDefault();
+        if (file is null)
+            return;
+        var name = _dialogs.Prompt("Restaurar mundo Bedrock", "Nombre del mundo restaurado", "Mundo restaurado");
+        if (string.IsNullOrWhiteSpace(name))
+            return;
+        try
+        {
+            await Task.Run(() => _worlds.Restore(
+                _worlds.WorldsDirectory(CurrentChannel), _worlds.BackupsDirectory(CurrentChannel), file, name));
+            WorldsStatus = $"Mundo restaurado como '{name}'.";
+            ToastHub.Success("Copia restaurada.");
+            await RefreshWorldsAsync();
+        }
+        catch (Exception ex)
+        {
+            OnError(ex);
+        }
+    }
+
+    private void OpenWorldsFolder()
+    {
+        var directory = _worlds.WorldsDirectory(CurrentChannel);
+        FileOps.OpenFolder(directory);
+        ToastHub.Info("Si la carpeta no existe, Minecraft aún no ha guardado ningún mundo.");
     }
 
     private void OnError(Exception exception)
