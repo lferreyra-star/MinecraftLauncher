@@ -2,11 +2,88 @@
 
 ## Estado verificado
 
-- SDK instalado: .NET 11.0.100. Destino: `net10.0-windows10.0.19041.0`, WPF, x64.
-- Proyectos: `src/XDLauncher/XDLauncher.csproj` (aplicación) y `tools/AssetGen/AssetGen.csproj` (herramienta de assets). Sin solución `.sln`, sin paquetes NuGet: solo BCL de .NET.
-- Compilación de referencia: `dotnet build src/XDLauncher/XDLauncher.csproj -c Debug -p:Platform=x64` → 0 errores; 6 advertencias preexistentes (`OnboardingWindow.Language` y `MainWindow.xaml.cs:79-80`).
-- Pruebas de referencia: `MinecraftLauncher.exe --selftest` → 20 comprobaciones, resultado correcto (dependen de red las pruebas [13]–[16] y [19]).
-- Versión actual: 1.3.9 (`XDLauncher.csproj:19`).
+- SDK en uso: .NET 10.0.15. Destino: `net10.0-windows10.0.19041.0`, WPF, x64.
+- Solución: `XDLauncher.slnx` con `src/XD.Core`, `src/XD.Infrastructure`, `src/XDLauncher` y `tests/XD.Tests`. Sin paquetes NuGet: solo BCL de .NET.
+- Compilación de referencia: `dotnet build XDLauncher.slnx -c Debug --nologo` → 0 errores, 0 advertencias.
+- Pruebas de referencia: `dotnet run --project tests/XD.Tests/XD.Tests.csproj -c Debug --no-build` → 10/10; `MinecraftLauncher.exe --selftest` → 31/31, resultado correcto (algunas pruebas dependen de red).
+- Versión actual: 2.0.0.0 (`src/XDLauncher/XDLauncher.csproj`); “2.1” es la revisión visual correctora, sin cambio de versión de producto.
+
+## XD Launcher 2.0.0 — HYPER MEGA UPDATE
+
+### ENTREGA 1 — Auditoría, arquitectura y estabilidad (completada)
+
+- `AUDITORIA_XD_1.x_PLAN_2.0.0.md`: auditoría completa, clasificación conservar/mejorar/sustituir y plan de migración 1.x → 2.0.0.
+- `XDLauncher.slnx`: solución única con `src/XD.Core`, `src/XD.Infrastructure`, `src/XDLauncher` y `tests/XD.Tests`. Sin paquetes NuGet.
+- `XD.Core`: `Result<T>`/`AppError` con códigos, `IServiceContainer`, `IAppLogger`, `ISecureStore`, `IClock`, `IOperationContext`, `SecretRedactor` y contratos de migración (`SchemaVersion=4`).
+- `XD.Infrastructure`: `ServiceContainer` con singleton/transient, inyección por constructor y detección de ciclos; `JsonlLogger` con redacción; `DpapiSecureStore`; `JsonFileStore` atómico; `OperationContext`; `MigrationService` con ZIP previo, preservación de campos desconocidos, `.v3.bak` e informe.
+- Integración: `App.xaml.cs` compone servicios al arrancar, ejecuta la migración antes de leer ajustes, ofrece `--migrate`, registra logs estructurados y libera el contenedor al salir. `AccountStore` delegó DPAPI al servicio compartido; `LogService.Scrub` delega en `SecretRedactor`.
+- Corrección de las 6 advertencias preexistentes: `OnboardingWindow.SelectedLanguage` y comprobaciones nulas en `MainWindow.ApplyAmbientVisuals`.
+- Punto de recuperación: `recovery/XD_1.3.9_baseline.tar.gz` y tag `xd-1.3.9-baseline`.
+- Verificación: `dotnet build XDLauncher.slnx -c Debug` → 0 errores, 0 advertencias; `dotnet run --project tests/XD.Tests/XD.Tests.csproj` → 10/10; `MinecraftLauncher.exe --migrate` → esquema 3 → 4 con 16 archivos respaldados; `MinecraftLauncher.exe --selftest` → 30/30.
+
+### ENTREGA 2 — Java Edition 2.0: diagnóstico y lanzamiento verificado (completada)
+
+- `Models/JavaModels.cs`: `JavaDiagnosticsReport` y `JavaCandidateDiagnostics` con motivo real por el que cada runtime se acepta o descarta.
+- `Services/JavaService.cs`: `DescribeJavaAsync(requiredMajor, preferredPath)` reutiliza el enumerador y `ProbeJavaAsync` existentes; error tipificado de estado, sin descargas simuladas.
+- `ViewModels/JavaViewModel.cs`: “Detectar Java” explica ahora si los runtime modernos se descartan por compatibilidad con Java 8 y cuántos se descartaron, en lugar de un mensaje genérico.
+- `App.xaml.cs`: flags `--java-diagnostics` (estado real de cada Java detectado) y `--java-launch-test` (inicia Minecraft Java real en directorio temporal, verifica el PID y detiene el proceso).
+- `Services/SelfTestService.cs`: comprobación [31] de diagnóstico Java sin red y `RunJavaLaunchIntegrationAsync`.
+- Investigación del hallazgo crítico del tráiler: en este equipo **sí hay Java 8 y Java 25**; 1.16.5 requiere Java 8 y se detecta correctamente. El flujo JUGAR del workspace Premium exige cuenta Microsoft con Minecraft y Client ID (`JavaViewModel.cs:1040-1059`), por lo que sin esa configuración no se inicia `javaw` **por diseño**, no por un fallo silencioso. Se conserva esa protección; se añaden diagnóstico y prueba real para distinguir ambos casos.
+- Verificación: build 0/0; pruebas unitarias 10/10; `--java-diagnostics` → Java 8 compatible y Java 25 descartado por política legacy; `--java-launch-test` → PID 2184 iniciado y detenido; `--selftest` → 31/31.
+
+### ENTREGA 9 (parcial) — XD Universe: rediseño completo del dashboard
+
+- Referencia visual: `C:\Users\EVIL\Downloads\XD Launcher 2.0_ Centro de Mando Minecraft.png`; concepto reproducido con recursos propios del proyecto (fondos originales de `Assets/backgrounds`), sin imágenes protegidas.
+- `Themes/XDUniverse.xaml`: paleta exacta (#050907, #0A110D, #39FF14, #00E676, #073B20, #F5FFF8, #82958A), gradientes, resplandores, paneles de cristal y estilos reutilizables (`XdPanel`, `XdOutlineButton`, `XdNeonButton`, `XdPlayButton`, `XdQuickCard`). Se fusiona después del tema activo para no romper el cambio de temas.
+- `Views/HomeView.xaml`: reconstruido por completo — hero cinematográfico con carrusel real, tarjeta de cuenta con datos autenticados, seis accesos rápidos conectados, noticias oficiales, estadísticas reales/no disponibles, estado del sistema y barra inferior con botón JUGAR conectado a `MainActionCommand`.
+- `MainWindow.xaml/.cs`: identidad XD UNIVERSE, buscador global funcional (Ctrl+K y Enter con coincidencias reales de navegación/versiones), notificaciones, ajustes rápidos y navegación sin recrear ViewModels.
+- Módulos nuevos reales: `PerformanceViewModel`/`PerformanceView` (CPU, RAM, GPU, .NET y memoria del launcher), `BackupViewModel`/`BackupView` (ZIP reales y apertura de carpeta) y `ServersViewModel`/`ServersView` (favoritos persistentes y latencia TCP real). Registrados en `App.xaml` y `ShellViewModel` con ids `performance`, `backup`, `servers`, `themes`.
+- `ShellViewModel.InitializeAsync` carga catálogo, instalación y mundos antes de mostrar el dashboard, eliminando estados falsos de “no instalado”.
+- Animaciones escalonadas y hover con Storyboards/estilos; respetan `AnimationHelper.ReduceMotion`.
+- Verificación: build 0/0; XD.Tests 10/10; `--selftest` 31/31; navegación real por los 12 módulos sin excepciones (`tools/verify-universe-interactions.ps1`); capturas 1920×1080 y 1280×720 (`captures/universe_home_*.png`). Se corrigió un binding TwoWay en `PerformanceView` detectado en la prueba de UI.
+
+### ENTREGA 9 (rebuild) — Rebuild visual obligatorio XD Universe
+
+- Causa del aspecto granate localizada: `settings.json` tenía `theme=Crimson` y `accent=Midnight`, que sobrescribía los recursos verdes. Se creó `Themes/XDUniverseTheme.xaml` (paleta #050907/#080F0B/#0D1912/#39FF14/#00E676/#00BFA5/#F5FFF8/#8B9A90), se registró como tema “XD Universe” en `ThemeManager`, se añadió el acento “Verde Neón” y el esquema de migración pasó a **v5**, que aplica tema y acento a instalaciones antiguas con copia previa.
+- Referencia adicional `C:\Users\EVIL\Downloads\XDUniverseDashboard_WPF`: se tomó su composición (hero vectorial con emblema XD, tira de estado de 4 paneles, 2x2 de accesos, centro de control con JUGAR y franja inferior) y se adaptó a ViewModels/servicios reales en `Views/HomeView.xaml`.
+- `Views/JavaView.xaml`: reconstruido como centro de administración — hero cinematográfico, panel de instalación con métricas reales, biblioteca en tarjetas (no tabla) y panel lateral de configuración con RAM, JVM, runtime, directorio y cargadores. Todos los comandos y bindings anteriores se conservaron.
+- `Services/SelfTestService.cs` y `--selftest` siguen en 31/31; `XD.Tests` 10/10; compilación 0/0.
+- Rectángulo negro investigado: captura exclusiva de la ventana con `PrintWindow` (`captures/universe_window_only.png`) demostró que **no pertenece al launcher**; provenía de una ventana multimedia externa superpuesta en la captura de pantalla completa. No se ocultó con paneles; se sustituyó la metodología de verificación por capturas de ventana.
+- Navegación verificada a los 12 módulos sin excepciones; capturas `captures/universe_home_window.png` y `captures/universe_java_view.png`.
+
+### CORRECCIÓN DE INTEGRACIÓN — Dashboard Inicio no aparecía al volver desde Java
+
+- Causa: `MainWindow.TransitionToPage` mantenía la vista saliente en `PreviousPageHost` (ZIndex 2) y programaba la animación con `Dispatcher.BeginInvoke(..., DispatcherPriority.Render)`. Con el diálogo modal de la paleta de comandos abierto, esa animación se retrasaba y la vista anterior podía seguir.visible; además `PageHost.Opacity` podía quedar en 0 al competir con una animación retenida.
+- Reparación en `MainWindow.xaml.cs:193`: se elimina el contenido saliente de forma inmediata, se asigna `PageHost.Content` con opacidad base 1 y se ejecuta `AnimatePage()` de forma síncrona; la selección de `NavList` se sincroniza explícitamente en `ViewModelOnPropertyChanged`.
+- `App.xaml.cs`: al mostrar la shell se fuerza `Navigate("home")`; `OnboardingWindow.InitialSection` por defecto pasa de `java` a `home`.
+- El ejecutable instalado en `C:\Program Files\Minecraft Bedrock Launcher` se actualizó con el actualizador propio del proyecto (`ACTUALIZAR_LAUNCHER_INSTALADO.bat`, elevado); `dist/MinecraftLauncher` quedó sincronizado.
+- Verificación en el EXE instalado: al iniciar se muestra el dashboard Inicio; Java → Inicio muestra el dashboard con la selección correcta; Inicio → Java muestra la sección Java; `--selftest` 31/31. Capturas: `captures/home_return_probe.png` y `captures/universe_java_view.png`.
+
+### XD UNIVERSE PREMIUM — Reconstrucción visual violeta
+
+- No se encontró la segunda imagen (Dribbble) en disco; se implementó la especificación escrita: 70% estética premium de referencia, 20% identidad XD, 10% Minecraft.
+- `Themes/XDUniversePremium.xaml`: paleta #0B0A10 / #15131D / #211D2B / #8B45FF / #A855F7 / #39FF14 / #F5F3FA / #9691A5. Registrada como tema “XD Universe Premium” con acento “Violeta Neón”; `SettingsService` migra el tema/acento antiguos automáticamente.
+- `Themes/XDUniverse.xaml`: paneles y bordes violeta; el verde queda reservado para LAUNCH, estados activos y disponibilidad.
+- `MainWindow.xaml/.cs`: rail lateral colapsable con iconos (indicador violeta, tooltips, transición), top bar compacta con enlaces reales a web/GitHub, alternar menú, notificaciones, descargas y controles de ventana; se ocultan las cabeceras de grupo cuando el rail está contraído.
+- `Views/HomeView.xaml`: hero cinematográfico con versión/loader/estado reales y botón LAUNCH verde conectado a `MainActionCommand`, tarjeta de jugador con avatar real, tarjetas de acceso y noticias horizontales con datos del catálogo oficial.
+- `ViewModels/HomeViewModel.cs`: `HeroVersionLabel`, `HeroLoaderLabel`, `HeroInstallState` alimentados por los ViewModels reales.
+- Verificación: build 0/0, XD.Tests 10/10, `--selftest` correcto en v2.0.0, publicación/sincronización vía `tools/sync-installed.ps1` (SHA256 verificada), capturas `captures/premium_installed_home_window.png` y `captures/universe_java_view.png`.
+
+### XD UNIVERSE 2.1 — Corrección obligatoria de distribución, encaje y selftest
+
+- Motivo: la revisión anterior sobrecargó la shell con una segunda navegación superior, demasiados efectos y tarjetas que se desbordaban en 1366×768. Se eliminó el fondo global de Minecraft, las orbs/partículas, la top bar duplicada y los cambios improvisados posteriores a la captura fallida.
+- Composición definitiva: rail lateral icon-only de 72 px con tooltips, top bar de 64 px, contenido 72%/28%, hero de ~300 px con LAUNCH y selector a la derecha, noticias de 150–190 px y accesos rápidos 2×2 conectados a la navegación real. Sin navegación duplicada y sin nuevos efectos.
+- `App.xaml` carga `Themes/XDUniversePremium.xaml` directamente; la paleta se unificó a `#0C0B10`, `#17151F`, `#211E2B`, `#9146FF`, `#39FF14`, `#F5F3FA`, `#9993A5`. Violeta = identidad; verde = acciones/disponibilidad.
+- `MainWindow.xaml/.cs`: barra superior compacta, controles de ventana, búsqueda Ctrl+K, notificaciones y transición sin dejar vistas salientes; `ShellViewModel` expone `PrimaryNavigation`, `ConnectionStatusText` y `ServersOnlineText`.
+- `Views/HomeView.xaml/.cs` y `ViewModels/HomeViewModel.cs`: hero real con versión/loader, tarjeta de jugador, noticias del catálogo oficial y accesos Java/Bedrock/Mods/Servers; bindings `Mode=OneWay` para evitar escrituras falsas.
+- `tools/verify-window-only.ps1`: acepta `-Width`/`-Height` y usa `SetWindowPos` sin maximizar; `captures/v21_1600_home_window.png` y `captures/v21_1366_home_window.png` confirman 1600×900 y 1366×768 exactos.
+- Verificación de encaje por UI Automation en Debug y en el EXE instalado:
+  - 1600×900: rail `x=91`, `y=115…463`, iconos 48×52; controles superiores `x=1496/1538/1582/1626`, `y=55`; LAUNCH `201,353 175×48`; selector `1003,369 190×32`; tarjetas `174/702` de 518×112; perfil `1253,141 386×13`.
+  - 1366×768: rail `x=91`, `y=115…463`; controles `x=1262/1304/1348/1392`, `y=55`; LAUNCH `201,353 175×48`; selector `836,369 190×32`; tarjetas `174/619` de 435×112 con textos de 401 px; perfil `1086,141 319×13`.
+- Corrección del `--selftest`: `LocalAuthBridge` enlazaba `[::1]` pero el probe usaba `127.0.0.1`, causando `No se puede establecer una conexión… (127.0.0.1:<puerto>)`. Se añadió `LoopbackHost` con resolución `localhost`/`[::1]`/`127.0.0.1` según los listeners reales y `SelfTestService` usa `http://{bridge.LoopbackHost}:{bridge.Port}`.
+- Verificación final: build Debug y Release 0/0; `XD.Tests` 10/10; `--selftest` correcto en Debug y en el EXE instalado (31 comprobaciones, puente local 200/200); capturas instaladas `captures/v21_installed_1600_home_window.png` y `captures/v21_installed_1366_home_window.png`.
+- Publicación/sincronización: `recovery/sync-report_20261128_163023.txt`, respaldo `recovery/installed_backup_20261128_163023`, `dist/MinecraftLauncher_Setup.exe` v2.0.0 SHA-256 `0262A8104CBFA1493ED279A3D5B8B51C995221A0A71A5FF52C0B3BD8E3B31A77`, DLL instalada SHA-256 `E0143C1115DE6F8AE4D4DBA992A78E149A7F4EC8EA1514C1DAEF21110C7F8044`.
+- Punto de recuperación: `recovery/XD_2.1_visual_fix.tar.gz`. El duplicado histórico `C:\Program` (v1.3.6) se conserva intacto. No se publicó en GitHub Releases.
 
 ## Inventario de funcionalidades
 

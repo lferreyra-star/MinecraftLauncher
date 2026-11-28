@@ -1,7 +1,8 @@
 ﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:core="clr-namespace:XdLauncher.Core"
-                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
+                     xmlns:core="clr-namespace:XdLauncher.Core"
+                     xmlns:sys="clr-namespace:System;assembly=mscorlib"
+                     xmlns:automation="clr-namespace:System.Windows.Automation;assembly=PresentationCore">
 
     <!-- ============================================================
          XD LAUNCHER · ECLIPSE DESIGN SYSTEM
@@ -396,6 +397,7 @@
 
     <Style x:Key="NavRailItem" TargetType="ListBoxItem">
         <Setter Property="ToolTip" Value="{Binding Title}" />
+        <Setter Property="automation:AutomationProperties.Name" Value="{Binding Title}" />
         <Setter Property="Padding" Value="10,8" />
         <Setter Property="Margin" Value="0,1" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />

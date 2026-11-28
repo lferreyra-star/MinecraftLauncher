@@ -1,4 +1,4 @@
-/* XD Launcher · interacciones visuales (independientes de Firebase) */
+/* XD Launcher · XD Universe — interacciones visuales (independientes de Firebase) */
 (() => {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -8,16 +8,20 @@
   if (motionQuery.addEventListener) motionQuery.addEventListener('change', onMotionChange);
   else if (motionQuery.addListener) motionQuery.addListener(onMotionChange);
 
-  /* ---------- navegación, progreso y sección activa ---------- */
+  /* ---------- navegación, progreso, sección activa y cambio de dimensión ---------- */
   const nav = $('#nav');
   const bar = $('#page-progress-bar');
   const toTop = $('#to-top');
+  const veil = $('#shift-veil');
   const navLinks = $$('#nav-links a[href^="#"]');
   const trackedSections = navLinks
     .map((a) => document.getElementById(a.getAttribute('href').slice(1)))
     .filter(Boolean);
+  const allSections = $$('main section[id]');
 
   let scrollQueued = false;
+  let lastSection = null;
+  let veilTimer = null;
   function updateScroll() {
     scrollQueued = false;
     const y = window.scrollY || document.documentElement.scrollTop;
@@ -31,6 +35,21 @@
       if (section.getBoundingClientRect().top <= 150) active = section.id;
     }
     navLinks.forEach((a) => a.classList.toggle('active', a.getAttribute('href') === `#${active}`));
+
+    let current = null;
+    for (const section of allSections) {
+      if (section.getBoundingClientRect().top <= 170) current = section.id;
+    }
+    if (current && current !== lastSection) {
+      if (lastSection !== null && veil && !reduce) {
+        veil.classList.remove('fire');
+        void veil.offsetWidth;
+        veil.classList.add('fire');
+        clearTimeout(veilTimer);
+        veilTimer = setTimeout(() => veil.classList.remove('fire'), 750);
+      }
+      lastSection = current;
+    }
   }
   const onScroll = () => {
     if (scrollQueued) return;
@@ -80,8 +99,7 @@
   }
   const revealFallback = () => {
     pending.forEach((el) => {
-      const r = el.getBoundingClientRect();
-      if (r.top < window.innerHeight - 20) {
+      if (el.getBoundingClientRect().top < window.innerHeight - 20) {
         show(el);
         revealIO && revealIO.unobserve(el);
       }
@@ -114,7 +132,7 @@
     counters.forEach(runCounter);
   }
 
-  /* ---------- interacción puntero ---------- */
+  /* ---------- interacción de puntero ---------- */
   const finePointer = window.matchMedia('(hover:hover) and (pointer:fine)').matches;
   const glow = $('#cursor-glow');
   if (glow && finePointer && !reduce) {
@@ -144,8 +162,8 @@
         const r = el.getBoundingClientRect();
         const x = (e.clientX - r.left) / r.width - 0.5;
         const y = (e.clientY - r.top) / r.height - 0.5;
-        el.style.setProperty('--rx', `${(-y * 5).toFixed(2)}deg`);
-        el.style.setProperty('--ry', `${(x * 5).toFixed(2)}deg`);
+        el.style.setProperty('--rx', `${(-y * 4).toFixed(2)}deg`);
+        el.style.setProperty('--ry', `${(x * 4).toFixed(2)}deg`);
         el.style.setProperty('--ty', '-3px');
       });
       el.addEventListener('mouseleave', () => {
@@ -155,7 +173,7 @@
       });
     });
 
-    $$('.card, .edition-card, .bento-card').forEach((el) => {
+    $$('.card, .world-card, .spot-main, .spot-side').forEach((el) => {
       el.addEventListener('mousemove', (e) => {
         const r = el.getBoundingClientRect();
         el.style.setProperty('--sx', `${((e.clientX - r.left) / r.width * 100).toFixed(1)}%`);
@@ -175,9 +193,25 @@
         el.style.setProperty('--py', `${(dy * amt).toFixed(2)}px`);
       });
     }, { passive: true });
+
+    const portal = $('#portal');
+    const hero = $('#hero');
+    if (portal && hero) {
+      hero.addEventListener('mousemove', (e) => {
+        const r = portal.getBoundingClientRect();
+        const dx = (e.clientX - (r.left + r.width / 2)) / r.width;
+        const dy = (e.clientY - (r.top + r.height / 2)) / r.height;
+        portal.style.setProperty('--lx', `${(dx * 18).toFixed(2)}px`);
+        portal.style.setProperty('--ly', `${(dy * 18).toFixed(2)}px`);
+      }, { passive: true });
+      hero.addEventListener('mouseleave', () => {
+        portal.style.setProperty('--lx', '0px');
+        portal.style.setProperty('--ly', '0px');
+      });
+    }
   }
 
-  /* ---------- partículas de fondo ---------- */
+  /* ---------- partículas del fondo ---------- */
   const canvas = $('#bg-canvas');
   if (canvas && canvas.getContext) {
     const ctx = canvas.getContext('2d', { alpha: true });
@@ -188,13 +222,14 @@
       canvas.width = Math.floor(w * dpr);
       canvas.height = Math.floor(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.min(w < 720 ? 32 : 64, Math.floor((w * h) / 26000));
-      particles = Array.from({ length: Math.max(12, count) }, () => ({
+      const count = Math.min(w < 720 ? 30 : 58, Math.floor((w * h) / 29000));
+      particles = Array.from({ length: Math.max(10, count) }, (_, i) => ({
         x: Math.random() * w, y: Math.random() * h,
         r: Math.random() * 1.5 + 0.4,
         vx: (Math.random() - 0.5) * 0.24,
         vy: (Math.random() - 0.5) * 0.24,
-        a: Math.random() * 0.34 + 0.12
+        a: Math.random() * 0.34 + 0.12,
+        warm: i % 5 === 0
       }));
     };
     const draw = (now) => {
@@ -202,10 +237,10 @@
       if (!running || (!reduce && now - lastFrame < 32)) return;
       lastFrame = now;
       ctx.clearRect(0, 0, w, h);
-      const g = ctx.createRadialGradient(w * 0.72, h * 0.2, 0, w * 0.72, h * 0.2, Math.max(w, h) * 0.72);
-      g.addColorStop(0, 'rgba(96,217,160,0.055)');
-      g.addColorStop(0.5, 'rgba(85,183,255,0.025)');
-      g.addColorStop(1, 'rgba(7,11,17,0)');
+      const g = ctx.createRadialGradient(w * 0.74, h * 0.24, 0, w * 0.74, h * 0.24, Math.max(w, h) * 0.7);
+      g.addColorStop(0, 'rgba(167,123,255,0.05)');
+      g.addColorStop(0.5, 'rgba(67,230,255,0.022)');
+      g.addColorStop(1, 'rgba(10,9,18,0)');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
       for (let i = 0; i < particles.length; i++) {
@@ -217,14 +252,14 @@
         }
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(150,235,195,${p.a})`;
+        ctx.fillStyle = p.warm ? `rgba(255,122,77,${p.a})` : `rgba(200,255,77,${p.a})`;
         ctx.fill();
         for (let j = i + 1; j < particles.length; j++) {
           const q = particles[j];
           const dx = p.x - q.x, dy = p.y - q.y;
           const d2 = dx * dx + dy * dy;
-          if (d2 < 130 * 130) {
-            ctx.strokeStyle = `rgba(96,217,160,${(1 - Math.sqrt(d2) / 130) * 0.1})`;
+          if (d2 < 120 * 120) {
+            ctx.strokeStyle = `rgba(200,255,77,${(1 - Math.sqrt(d2) / 120) * 0.08})`;
             ctx.lineWidth = 1;
             ctx.beginPath();
             ctx.moveTo(p.x, p.y);
@@ -241,49 +276,63 @@
     requestAnimationFrame(draw);
   }
 
-  /* ---------- mockup interactivo ---------- */
+  /* ---------- selector de mundos / consola interactiva ---------- */
   const stageData = {
     java: {
+      label: 'JAVA',
       tag: 'JAVA EDITION',
       title: 'Versiones oficiales, listas para jugar',
       desc: 'Descarga desde los manifiestos de Mojang y lanza tu perfil en segundos.'
     },
     bedrock: {
+      label: 'BEDROCK',
       tag: 'BEDROCK WINDOWS',
       title: 'Tu Minecraft de Store, verificado',
       desc: 'Paquete, firma y componentes comprobados antes de cada lanzamiento.'
     },
     mobile: {
+      label: 'MOBILE',
       tag: 'MOBILE CONNECT',
       title: 'Tu móvil en pantalla grande',
       desc: 'Transmisión en vivo con ADB y scrcpy. Juega con teclado y ratón.'
     }
   };
   const editionTabs = $$('.edition-tab');
+  const worldBtns = $$('.world-btn');
   const stageTag = $('[data-stage-tag]');
   const stageTitle = $('[data-stage-title]');
   const stageDesc = $('[data-stage-desc]');
+  const worldLabel = $('[data-world-label]');
 
-  const selectEdition = (name) => {
-    if (!stageData[name]) return;
+  const activateWorld = (name) => {
+    const data = stageData[name];
+    if (!data) return;
+    document.body.dataset.world = name;
+    worldBtns.forEach((btn) => {
+      const active = btn.dataset.world === name;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
     editionTabs.forEach((tab) => {
       const active = tab.dataset.edition === name;
       tab.classList.toggle('active', active);
       tab.setAttribute('aria-selected', String(active));
     });
     $$('.app-panel').forEach((panel) => panel.classList.toggle('active', panel.dataset.panel === name));
-    if (stageTag) stageTag.textContent = stageData[name].tag;
-    if (stageTitle) stageTitle.textContent = stageData[name].title;
-    if (stageDesc) stageDesc.textContent = stageData[name].desc;
+    if (stageTag) stageTag.textContent = data.tag;
+    if (stageTitle) stageTitle.textContent = data.title;
+    if (stageDesc) stageDesc.textContent = data.desc;
+    if (worldLabel) worldLabel.textContent = data.label;
   };
-  editionTabs.forEach((tab) => tab.addEventListener('click', () => selectEdition(tab.dataset.edition)));
+  worldBtns.forEach((btn) => btn.addEventListener('click', () => activateWorld(btn.dataset.world)));
+  editionTabs.forEach((tab) => tab.addEventListener('click', () => activateWorld(tab.dataset.edition)));
 
   $$('.rail-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       $$('.rail-btn').forEach((b) => b.classList.toggle('active', b === btn));
       const rail = btn.dataset.rail;
-      if (rail === 'bedrock' || rail === 'mobile') selectEdition(rail);
-      else if (rail === 'java' || rail === 'home') selectEdition('java');
+      if (rail === 'bedrock' || rail === 'mobile') activateWorld(rail);
+      else if (rail === 'java' || rail === 'home') activateWorld('java');
     });
   });
 
@@ -316,11 +365,11 @@
     if (item.open) faqItems.forEach((other) => { if (other !== item) other.open = false; });
   }));
 
-  /* ---------- noticias oficiales (fuente real) ---------- */
+  /* ---------- noticias oficiales ---------- */
   const newsSide = $('#news-side');
   const fallbackNews = [
-    { title: 'Consulta las novedades oficiales en Minecraft.net', url: 'https://www.minecraft.net/es-es/updates', category: 'Sitio oficial' },
-    { title: 'Historial de versiones del launcher', url: 'https://github.com/lferreyra-star/MinecraftLauncher/releases', category: 'GitHub Releases' }
+    { title: 'Consulta las novedades oficiales en Minecraft.net', url: 'https://www.minecraft.net/es-es/updates', category: 'SITIO OFICIAL' },
+    { title: 'Historial de versiones del launcher', url: 'https://github.com/lferreyra-star/MinecraftLauncher/releases', category: 'GITHUB RELEASES' }
   ];
   const renderNews = (items) => {
     if (!newsSide) return;
@@ -333,7 +382,7 @@
       a.rel = 'noopener';
       const icon = document.createElement('span');
       icon.className = 'halo-icon';
-      icon.textContent = '📰';
+      icon.textContent = '▣';
       icon.setAttribute('aria-hidden', 'true');
       const text = document.createElement('span');
       const b = document.createElement('b');
@@ -360,13 +409,12 @@
       renderNews([{
         title: `Minecraft Java Edition ${version} ya disponible`,
         url: 'https://www.minecraft.net/es-es/updates',
-        category: 'Release',
+        category: 'RELEASE',
         date: info && info.time ? new Date(info.time).toLocaleDateString('es-ES') : ''
       }]);
     })
     .catch(() => { /* se conserva la lista de respaldo */ });
 
-  /* ---------- diversos ---------- */
   const year = $('#footer-year');
   if (year) year.textContent = String(new Date().getFullYear());
 })();

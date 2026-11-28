@@ -41,20 +41,24 @@ public sealed class LocalAuthBridge : IDisposable
     public LocalAuthBridge()
     {
         Port = CreateListeners();
+        LoopbackHost = ResolveLoopbackHost();
         _session = CreateSession();
         _html = BuildHtml(_session);
-        LogService.Info($"Puente local de Google preparado en el puerto {Port}.");
+        LogService.Info($"Puente local de Google preparado en {LoopbackHost}:{Port}.");
     }
 
     /// <summary>Puerto local asignado para esta sesión.</summary>
     public int Port { get; }
+
+    /// <summary>Host de loopback realmente enlazado por el puente.</summary>
+    public string LoopbackHost { get; }
 
     /// <summary>Nonce de un solo uso que protege los endpoints del puente.</summary>
     internal string Session => _session;
 
     /// <summary>URL que se abre en el navegador del usuario.</summary>
     public string StartUrl =>
-        $"http://localhost:{Port}/?start=1&session={Uri.EscapeDataString(_session)}";
+        $"http://{LoopbackHost}:{Port}/?start=1&session={Uri.EscapeDataString(_session)}";
 
     /// <summary>Etapa actual del flujo, tal y como la reporta la página del navegador.</summary>
     public event Action<string>? StatusChanged;
@@ -148,6 +152,17 @@ public sealed class LocalAuthBridge : IDisposable
             .TrimEnd('=')
             .Replace('+', '-')
             .Replace('/', '_');
+    }
+
+    private string ResolveLoopbackHost()
+    {
+        var hasIPv4 = _listeners.Any(listener =>
+            listener.LocalEndpoint is IPEndPoint endpoint && endpoint.Address.Equals(IPAddress.Loopback));
+        var hasIPv6 = _listeners.Any(listener =>
+            listener.LocalEndpoint is IPEndPoint endpoint && endpoint.Address.Equals(IPAddress.IPv6Loopback));
+        if (hasIPv4 && hasIPv6)
+            return "localhost";
+        return hasIPv6 ? "[::1]" : "127.0.0.1";
     }
 
     private int CreateListeners()

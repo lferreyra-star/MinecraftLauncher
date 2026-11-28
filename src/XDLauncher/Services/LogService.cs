@@ -1,5 +1,5 @@
 using System.Text;
-using System.Text.RegularExpressions;
+using XdLauncher.Core;
 
 namespace XdLauncher.Services;
 
@@ -61,6 +61,13 @@ public static class LogService
 
                 var line = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [{level}] {Scrub(message)}{Environment.NewLine}";
                 File.AppendAllText(_currentFile, line, Encoding.UTF8);
+                _structuredLogger?.Log(level switch
+                {
+                    "WARN" => AppLogLevel.Warning,
+                    "ERROR" => AppLogLevel.Error,
+                    "DEBUG" => AppLogLevel.Debug,
+                    _ => AppLogLevel.Info
+                }, "log.message", new Dictionary<string, object?> { ["message"] = Scrub(message) });
                 MessageWritten?.Invoke(line.TrimEnd());
             }
         }
@@ -70,16 +77,11 @@ public static class LogService
         }
     }
 
-    public static string Scrub(string message)
-    {
-        var text = Regex.Replace(message, @"Bearer\s+[A-Za-z0-9._\-]+", "Bearer <redacted>",
-            RegexOptions.IgnoreCase);
-        text = Regex.Replace(text, @"\beyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+", "<jwt>");
-        text = Regex.Replace(text,
-            @"(?i)(access_token|id_token|refresh_token|auth_access_token|auth_session)=([^&\s]+)",
-            "$1=<redacted>");
-        return text;
-    }
+    private static IAppLogger? _structuredLogger;
+
+    public static void AttachStructuredLogger(IAppLogger logger) => _structuredLogger = logger;
+
+    public static string Scrub(string message) => SecretRedactor.Scrub(message);
 
     private static void Cleanup()
     {

@@ -1,0 +1,2 @@
+file 'C:/Users/EVIL/Documents/xD/PROMOCION_XD_LAUNCHER/assets/tmp/s02a.mp4'
+file 'C:/Users/EVIL/Documents/xD/PROMOCION_XD_LAUNCHER/assets/tmp/s02b.mp4'

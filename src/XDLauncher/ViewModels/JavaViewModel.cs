@@ -654,9 +654,19 @@ public sealed class JavaViewModel : ObservableObject, IDisposable
             var required = ActiveService.GetRequiredJavaMajor(versionId);
             var preferred = ActiveProfile?.JavaPath;
             var info = await ActiveService.DetectJavaAsync(required, NullIfEmpty(preferred ?? string.Empty));
-            JavaInfo = info is null
-                ? $"No se encontró Java {required} de 64 bits. Al jugar se descargará automáticamente el runtime oficial."
-                : $"Java {info.MajorVersion} ({info.VersionText}) · {info.Source} · {info.Path}";
+            if (info is not null)
+            {
+                JavaInfo = $"Java {info.MajorVersion} ({info.VersionText}) · {info.Source} · {info.Path}";
+            }
+            else
+            {
+                var diagnostics = await ActiveService.DescribeJavaAsync(required, NullIfEmpty(preferred ?? string.Empty));
+                var discarded = diagnostics.Candidates.Count(candidate => candidate.Status == "incompatible");
+                JavaInfo = discarded > 0
+                    ? $"{diagnostics.Summary} · {discarded} runtime(s) moderno(s) descartado(s) por compatibilidad."
+                    : diagnostics.Summary;
+                LogService.Info($"Diagnóstico Java [{versionId}]: {diagnostics.Summary} Candidatos: {diagnostics.Candidates.Count}.");
+            }
         }
         catch (Exception ex)
         {

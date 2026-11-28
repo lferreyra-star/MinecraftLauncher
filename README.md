@@ -162,6 +162,13 @@ Requisitos: .NET 10 SDK (probado con 10.0.404) e Inno Setup 6 (probado con 6.7.3
 dotnet build src/XDLauncher/XDLauncher.csproj -c Release -p:Platform=x64
 ```
 
+Desarrollo 2.0.0 (solución con XD.Core, XD.Infrastructure y XD.Tests):
+
+```bash
+dotnet build XDLauncher.slnx -c Debug
+dotnet run --project tests/XD.Tests/XD.Tests.csproj -c Debug
+```
+
 Publicación portable (no requiere instalar .NET):
 
 ```bash
@@ -181,14 +188,22 @@ Autodiagnóstico sin interfaz:
 
 ```bash
 MinecraftLauncher.exe --selftest
+MinecraftLauncher.exe --migrate
+MinecraftLauncher.exe --java-diagnostics
+MinecraftLauncher.exe --java-launch-test
 ```
+
+`--migrate` aplica el esquema 2.0 a una instalación 1.x creando antes un ZIP de respaldo en
+`%APPDATA%\XDLauncher\backups\migration` y conservando los originales. `--java-launch-test` inicia
+Minecraft Java real, verifica el proceso y lo detiene; no simula el lanzamiento.
 
 ---
 
 ## 5. Limitaciones conocidas (dicho con claridad)
 
-* **Java**: solo se instalan versiones **vanilla** oficiales. Los cargadores de mods y modpacks aún no
-  existen en la interfaz para no ofrecer botones que no funcionan.
+* **Java**: se instalan versiones oficiales y los cargadores Forge, Fabric, NeoForge y Quilt mediante
+  sus mecanismos oficiales; los modpacks `.mrpack` se instalan desde Modrinth. CurseForge requiere una
+  integración autorizada y hoy no está disponible.
 * **Java sin cuenta Microsoft**: el perfil local permite jugar en un jugador y en LAN, pero los
   servidores que exigen cuenta premium rechazarán esa sesión. Es una limitación de Mojang, no del
   launcher.

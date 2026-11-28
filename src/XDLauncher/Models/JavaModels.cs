@@ -147,6 +147,16 @@ public sealed class JavaRuntimeInfo
     public string Source { get; init; } = string.Empty;
 }
 
+public sealed record JavaCandidateDiagnostics(string Path, string Status, int? MajorVersion, string Detail);
+
+public sealed class JavaDiagnosticsReport
+{
+    public int RequiredMajor { get; init; }
+    public List<JavaCandidateDiagnostics> Candidates { get; } = [];
+    public JavaRuntimeInfo? Recommended { get; set; }
+    public string Summary { get; set; } = string.Empty;
+}
+
 public sealed class JavaLaunchResult
 {
     public required bool Success { get; init; }

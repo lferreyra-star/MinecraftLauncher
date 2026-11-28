@@ -1,0 +1,63 @@
+<UserControl x:Class="XdLauncher.Views.ServersView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="0,0,4,16">
+            <TextBlock Text="XD SERVERS" Style="{StaticResource XdKicker}" />
+            <TextBlock Text="Servidores favoritos" Style="{StaticResource XdSectionTitle}" Margin="0,8,0,4" />
+            <TextBlock Text="La latencia se mide con una conexión TCP real al servidor. Ningún estado se inventa."
+                       Style="{StaticResource XdBody}" Margin="0,0,0,18" />
+
+            <Border Style="{StaticResource XdPanel}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBox Style="{StaticResource InputTextBox}" Width="280" Height="36"
+                                 Text="{Binding NewHost, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="Dirección del servidor" />
+                        <TextBox Style="{StaticResource InputTextBox}" Width="90" Height="36" Margin="10,0,0,0"
+                                 Text="{Binding NewPort, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="Puerto" />
+                        <Button Content="AÑADIR" Style="{StaticResource XdNeonButton}" Margin="10,0,0,0"
+                                Command="{Binding AddCommand}" />
+                        <Button Content="COMPROBAR" Style="{StaticResource XdOutlineButton}" Margin="10,0,0,0"
+                                Command="{Binding CheckCommand}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding StatusMessage}" Style="{StaticResource XdBody}" Margin="0,12,0,0" />
+                </StackPanel>
+            </Border>
+
+            <ItemsControl ItemsSource="{Binding Servers}" Margin="0,14,0,0">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource XdInnerPanel}" Margin="0,0,0,8">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Host}" FontWeight="SemiBold" Foreground="{StaticResource XdTextBrush}" />
+                                    <TextBlock Style="{StaticResource XdStatLabel}" Margin="0,3,0,0">
+                                        <Run Text="Puerto " /><Run Text="{Binding Port, Mode=OneWay}" />
+                                    </TextBlock>
+                                </StackPanel>
+                                <TextBlock Grid.Column="1" Text="{Binding Status}" VerticalAlignment="Center" Margin="12,0"
+                                           Foreground="{StaticResource XdEnergyBrush}" FontWeight="SemiBold" />
+                                <TextBlock Grid.Column="2" Text="{Binding LatencyText}" VerticalAlignment="Center" Margin="12,0"
+                                           Foreground="{StaticResource XdMutedBrush}" />
+                                <Button Grid.Column="3" Content="QUITAR" Style="{StaticResource XdOutlineButton}"
+                                        Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Text="{Binding EmptyMessage}" Style="{StaticResource XdBody}" Margin="0,10,0,0"
+                       Visibility="{Binding EmptyMessage, Converter={StaticResource StringToVisibility}}" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

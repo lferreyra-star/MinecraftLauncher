@@ -1108,6 +1108,63 @@ public sealed class JavaService
         return best;
     }
 
+    /// <summary>Enumera los runtimes detectados y explica por qué cada uno se acepta o descarta.</summary>
+    public async Task<JavaDiagnosticsReport> DescribeJavaAsync(int requiredMajor, string? preferredPath,
+        CancellationToken cancellationToken = default)
+    {
+        var report = new JavaDiagnosticsReport { RequiredMajor = requiredMajor };
+        foreach (var candidate in EnumerateJavaCandidates(preferredPath).Take(40))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var info = await ProbeJavaAsync(candidate, cancellationToken);
+            if (info is null)
+            {
+                report.Candidates.Add(new JavaCandidateDiagnostics(candidate, "ilegible", null,
+                    "No se pudo consultar la versión con java -version."));
+                continue;
+            }
+
+            if (!info.Is64Bit)
+            {
+                report.Candidates.Add(new JavaCandidateDiagnostics(candidate, "descartado", info.MajorVersion,
+                    "Java de 32 bits; se requiere 64 bits."));
+                continue;
+            }
+
+            if (info.MajorVersion == requiredMajor)
+            {
+                report.Candidates.Add(new JavaCandidateDiagnostics(candidate, "compatible", info.MajorVersion,
+                    "Coincide con el Java requerido."));
+                continue;
+            }
+
+            if (requiredMajor <= 8)
+            {
+                report.Candidates.Add(new JavaCandidateDiagnostics(candidate, "incompatible", info.MajorVersion,
+                    "Las versiones que requieren Java 8 usan el runtime oficial jre-legacy, no un Java moderno."));
+                continue;
+            }
+
+            if (info.MajorVersion > requiredMajor)
+            {
+                report.Candidates.Add(new JavaCandidateDiagnostics(candidate, "compatible", info.MajorVersion,
+                    "Versión superior a la requerida."));
+                continue;
+            }
+
+            report.Candidates.Add(new JavaCandidateDiagnostics(candidate, "incompatible", info.MajorVersion,
+                "Versión anterior a la requerida."));
+        }
+
+        report.Recommended = await DetectJavaAsync(requiredMajor, preferredPath, cancellationToken);
+        report.Summary = report.Recommended is not null
+            ? $"Java {report.Recommended.MajorVersion} compatible en {report.Recommended.Path}."
+            : requiredMajor <= 8
+                ? $"Sin Java 8 de 64 bits. Al jugar se descargará el runtime oficial jre-legacy."
+                : $"Sin Java {requiredMajor} de 64 bits. Al jugar se descargará el runtime oficial.";
+        return report;
+    }
+
     private IEnumerable<string> EnumerateJavaCandidates(string? preferredPath)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

@@ -17,7 +17,7 @@ public sealed class ShellViewModel : ObservableObject
     private NavigationItem _currentNavigation;
     private bool _isInitializing;
     private bool _isFullscreen;
-    private bool _isSidebarCollapsed;
+    private bool _isSidebarCollapsed = true;
     private int _lastNavIndex;
     private int _navigationDirection = 1;
     private string _initializationStatus = "Preparando el launcher…";
@@ -65,6 +65,12 @@ public sealed class ShellViewModel : ObservableObject
         Java.OpenModsRequested += () => Navigate("mods");
         SettingsPage = new SettingsViewModel(Settings, Profile, account);
         ProfilePage = new ProfilePageViewModel(Profile, Settings, SettingsPage, account, () => Navigate("settings"));
+        Performance = new PerformanceViewModel(systemInfo);
+        Backup = new BackupViewModel();
+        Servers = new ServersViewModel();
+        Home.ModsPage = Mods;
+        Home.DownloadsPage = Downloads;
+        Home.RefreshDashboardData();
 
 
         Navigation =
@@ -93,6 +99,16 @@ public sealed class ShellViewModel : ObservableObject
             {
                 Key = "mobile", Title = "Móvil", Glyph = "", Group = "Jugar",
                 Subtitle = "Conecta tu teléfono Android", Page = MobileState
+            },
+            new NavigationItem
+            {
+                Key = "servers", Title = "XD Servers", Glyph = "", Group = "Jugar",
+                Subtitle = "Servidores favoritos y latencia real", Page = Servers
+            },
+            new NavigationItem
+            {
+                Key = "performance", Title = "XD Performance", Glyph = "", Group = "Sistema",
+                Subtitle = "Rendimiento del sistema en tiempo real", Page = Performance
             },
             new NavigationItem
             {
@@ -126,13 +142,27 @@ public sealed class ShellViewModel : ObservableObject
             },
             new NavigationItem
             {
+                Key = "themes", Title = "XD Themes", Glyph = "", Group = "Sistema",
+                Subtitle = "Personaliza tu launcher", Page = SettingsPage
+            },
+            new NavigationItem
+            {
+                Key = "backup", Title = "XD Backup", Glyph = "", Group = "Sistema",
+                Subtitle = "Respaldos y restauración", Page = Backup
+            },
+            new NavigationItem
+            {
                 Key = "settings", Title = "Ajustes", Glyph = "", Group = "Sistema",
                 Subtitle = "Personalización y sistema", Page = SettingsPage
             }
         ];
 
-        var quickKeys = new[] { "home", "java", "bedrock", "versions", "mods", "resources", "downloads", "settings" };
+        var quickKeys = new[] { "home", "java", "bedrock", "servers", "mods", "performance", "downloads", "settings" };
         QuickNavigation = Navigation.Where(item => quickKeys.Contains(item.Key)).ToList();
+        var railKeys = new[] { "home", "java", "bedrock", "mods", "servers", "profile", "settings" };
+        PrimaryNavigation = railKeys
+            .Select(key => Navigation.First(item => item.Key == key))
+            .ToList();
         _currentNavigation = Navigation[0];
         Toasts = [];
 
@@ -198,6 +228,8 @@ public sealed class ShellViewModel : ObservableObject
                 ToastHub.Success(message);
         };
         MobileState.FullscreenChanged += OnFullscreenChanged;
+        Catalog.PropertyChanged += (_, _) => OnPropertyChanged(nameof(ConnectionStatusText));
+        Servers.PropertyChanged += (_, _) => OnPropertyChanged(nameof(ServersOnlineText));
         Home.OpenMobileRequested += () => Navigate("mobile");
         Home.OpenJavaRequested += () => Navigate("java");
     }
@@ -216,8 +248,12 @@ public sealed class ShellViewModel : ObservableObject
     public JavaViewModel Java { get; }
     public SettingsViewModel SettingsPage { get; }
     public ProfilePageViewModel ProfilePage { get; }
+    public PerformanceViewModel Performance { get; }
+    public BackupViewModel Backup { get; }
+    public ServersViewModel Servers { get; }
     public MobileConnectState MobileState { get; }
     public IReadOnlyList<NavigationItem> Navigation { get; }
+    public IReadOnlyList<NavigationItem> PrimaryNavigation { get; }
     public IReadOnlyList<NavigationItem> QuickNavigation { get; private set; } = [];
     public ObservableCollection<ToastMessage> Toasts { get; }
 
@@ -284,6 +320,15 @@ public sealed class ShellViewModel : ObservableObject
     public string DisplayName => Profile.DisplayName;
     public string TopBarStatusText => IsInitializing ? InitializationStatus : GameStatusText;
     public string TopBarActivityText => Game.IsGameRunning ? "Minecraft en ejecución" : "Sesión lista";
+    public string ConnectionStatusText => Home.ConnectionStatusText;
+    public string ServersOnlineText
+    {
+        get
+        {
+            var online = Servers.Servers.Count(server => server.Status == "En línea");
+            return online == 0 ? string.Empty : $"{online} servidores en línea";
+        }
+    }
     public string AccountStatusText => Profile.IsMicrosoftAccount
         ? $"Xbox Live · {Profile.DisplayName}"
         : "Perfil local";
@@ -504,6 +549,18 @@ public sealed class ShellViewModel : ObservableObject
         try
         {
             Settings.ApplyInitial();
+
+            try
+            {
+                await Catalog.RefreshAsync();
+                await Game.RefreshAsync();
+                await Game.RefreshWorldsAsync();
+                Home.RefreshDashboardData();
+            }
+            catch (Exception ex)
+            {
+                LogService.Warn("No se pudieron cargar los datos iniciales del dashboard: " + ex.Message);
+            }
 
             try
             {

@@ -40,9 +40,10 @@ public sealed class JavaSettings
 
 public sealed class LauncherSettings
 {
-    public int SchemaVersion { get; set; } = 3;
-    public string Theme { get; set; } = "Dark";
-    public string Accent { get; set; } = "Verde";
+    public int SchemaVersion { get; set; } = MigrationSchema.CurrentVersion;
+    public MigrationMetadata? Migration { get; set; }
+    public string Theme { get; set; } = "XD Universe Premium";
+    public string Accent { get; set; } = "Violeta Neón";
     public string CustomAccentHex { get; set; } = "#5CE07A";
     public string BackgroundId { get; set; } = "bosque";
     public string? CustomBackgroundPath { get; set; }
@@ -139,11 +140,16 @@ public sealed class SettingsService
 
             loaded.Theme = loaded.Theme switch
             {
-                "Dark" => "Eclipse Dark",
+                "Dark" => "XD Universe Premium",
+                "XD Universe" => "XD Universe Premium",
                 "Light" => "Light Premium",
                 _ when ThemeManager.ThemeNames.Contains(loaded.Theme, StringComparer.OrdinalIgnoreCase) => loaded.Theme,
-                _ => "Eclipse Dark"
+                _ => "XD Universe Premium"
             };
+
+            if (string.Equals(loaded.Theme, "XD Universe Premium", StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(loaded.Accent, "Verde Neón", StringComparison.OrdinalIgnoreCase))
+                loaded.Accent = "Violeta Neón";
 
             if (!AnimationHelper.MotionLevels.Contains(loaded.MotionLevel, StringComparer.OrdinalIgnoreCase))
                 loaded.MotionLevel = "Equilibrado";

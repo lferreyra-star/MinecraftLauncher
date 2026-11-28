@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using XdLauncher.Core;
+using XdLauncher.Infrastructure;
 using XdLauncher.Services;
 using XdLauncher.ViewModels;
 
@@ -15,6 +16,8 @@ public partial class App : Application
     private const string SingleInstanceMutexName = @"Local\XDLauncher.SingleInstance";
 
     private Mutex? _singleInstanceMutex;
+    private IServiceContainer? _services;
+    private MigrationReport? _migrationReport;
     private ShellViewModel? _shell;
     private Views.LoginWindow? _loginWindow;
     private XdAccount? _pendingHandoffAccount;
@@ -28,10 +31,52 @@ public partial class App : Application
         Paths.EnsureLauncherDirectories();
         LogService.Initialize();
         RegisterExceptionHandlers();
+        InitializeServices();
+        RunDataMigration();
+
+        if (e.Args.Any(arg => arg.Equals("--migrate", StringComparison.OrdinalIgnoreCase)))
+        {
+            TryAttachToParentConsole();
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            var report = _migrationReport!;
+            Console.WriteLine($"Migración: esquema {report.SchemaFrom} → {report.SchemaTo}");
+            Console.WriteLine($"Copia de seguridad: {report.BackupFile ?? "no requerida"}");
+            Console.WriteLine($"Archivos respaldados: {report.FilesBackedUp} · migrados: {report.FilesMigrated}");
+            foreach (var issue in report.Issues)
+                Console.WriteLine("Incidencia: " + issue);
+            Console.WriteLine(report.Success ? "RESULTADO: correcto" : "RESULTADO: con incidencias");
+            Shutdown(report.Success ? 0 : 1);
+            return;
+        }
 
         if (e.Args.Any(arg => arg.Equals("--selftest", StringComparison.OrdinalIgnoreCase)))
         {
             await RunSelfTestAsync();
+            return;
+        }
+
+        if (e.Args.Any(arg => arg.Equals("--java-diagnostics", StringComparison.OrdinalIgnoreCase)))
+        {
+            TryAttachToParentConsole();
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            var workspace = Paths.CreateNoPremiumJavaWorkspace();
+            var java = new JavaService(workspace);
+            var versionId = new JavaProfileStore(workspace).Config.LastVersionId;
+            var required = java.GetRequiredJavaMajor(versionId);
+            var diagnostics = await java.DescribeJavaAsync(required, null);
+            Console.WriteLine($"Versión instalada: {versionId} · Java requerido: {required}");
+            Console.WriteLine(diagnostics.Summary);
+            foreach (var candidate in diagnostics.Candidates)
+                Console.WriteLine($"  [{candidate.Status}] Java {candidate.MajorVersion?.ToString() ?? "?"} · {candidate.Path} · {candidate.Detail}");
+            Shutdown(0);
+            return;
+        }
+
+        if (e.Args.Any(arg => arg.Equals("--java-launch-test", StringComparison.OrdinalIgnoreCase)))
+        {
+            TryAttachToParentConsole();
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            Shutdown(await new SelfTestService().RunJavaLaunchIntegrationAsync());
             return;
         }
 
@@ -130,6 +175,10 @@ public partial class App : Application
             splash.Close();
             ShowMainWindow(settingsService, dialogs, systemInfo, downloadService, updateService,
                 updateCheckService, account);
+            _shell?.Navigate("home");
+
+            if (_migrationReport is { Success: false })
+                ToastHub.Warning("La migración de datos tuvo incidencias. Revisa migration-report.json en la carpeta de datos.");
 
             await AskOnboardingAsync(settingsService, account);
         }
@@ -412,7 +461,7 @@ public partial class App : Application
             if (onboarding.Completed)
             {
                 settingsService.Settings.OnboardingCompleted = true;
-                settingsService.Settings.OnboardingLanguage = onboarding.Language;
+                settingsService.Settings.OnboardingLanguage = onboarding.SelectedLanguage;
                 settingsService.Settings.AskPlatformOnStartup = false;
                 settingsService.Save();
                 _shell.Navigate(onboarding.InitialSection);
@@ -480,6 +529,36 @@ public partial class App : Application
         ThemeManager.ApplyTransparency(settings.TransparencyLevel);
     }
 
+
+    private void InitializeServices()
+    {
+        _services = new ServiceContainer();
+        _services.RegisterInstance<IClock>(new SystemClock());
+        _services.Register<ISecureStore>(_ => new DpapiSecureStore());
+        _services.Register<IAppLogger>(container =>
+            new JsonlLogger(Paths.LogsDirectory, container.Resolve<IClock>()));
+        _services.Register<IMigrationService>(container =>
+            new MigrationService(container.Resolve<IClock>()));
+
+        LogService.AttachStructuredLogger(_services.Resolve<IAppLogger>());
+    }
+
+    private MigrationReport RunDataMigration()
+    {
+        if (_migrationReport is not null)
+            return _migrationReport;
+
+        var migration = _services!.Resolve<IMigrationService>();
+        var report = migration.Migrate(Paths.AppDataRoot);
+        migration.SaveReport(Paths.AppDataRoot, report);
+        _migrationReport = report;
+
+        LogService.Info($"Migración de datos: esquema {report.SchemaFrom} → {report.SchemaTo}; " +
+                        $"respaldo: {report.BackupFile ?? "no requerido"}; incidencias: {report.Issues.Count}");
+        foreach (var issue in report.Issues)
+            LogService.Warn("Migración: " + issue);
+        return report;
+    }
 
     private async Task RunSelfTestAsync()
     {
@@ -589,6 +668,7 @@ public partial class App : Application
         _singleInstanceMutex = null;
 
         LogService.Info($"XD Launcher finalizado con código {e.ApplicationExitCode}.");
+        _services?.Dispose();
         base.OnExit(e);
     }
 

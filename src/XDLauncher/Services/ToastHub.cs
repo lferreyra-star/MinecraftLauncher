@@ -26,6 +26,8 @@ public static class ThemeManager
 {
     private static readonly Dictionary<string, string> Themes = new(StringComparer.OrdinalIgnoreCase)
     {
+        ["XD Universe Premium"] = "XDUniversePremium",
+        ["XD Universe"] = "XDUniverseTheme",
         ["Eclipse Dark"] = "EclipseDark",
         ["Aurora"] = "Aurora",
         ["Nebula"] = "Nebula",
@@ -50,6 +52,8 @@ public static class ThemeManager
     /// <summary>Curated accent catalog. Keep in sync with SettingsState.Accents.</summary>
     private static readonly Dictionary<string, string> Accents = new(StringComparer.OrdinalIgnoreCase)
     {
+        ["Violeta Neón"] = "#9146FF",
+        ["Verde Neón"] = "#39FF14",
         ["Verde"] = "#5CE07A",
         ["Esmeralda"] = "#2DD4A7",
         ["Lima"] = "#B4E64B",
@@ -75,7 +79,7 @@ public static class ThemeManager
 
     public static IReadOnlyList<string> ThemeNames => Themes.Keys.ToArray();
 
-    public static string CurrentTheme { get; private set; } = "Eclipse Dark";
+    public static string CurrentTheme { get; private set; } = "XD Universe Premium";
 
     public static bool IsLight(string theme)
         => NormalizeTheme(theme).Equals("Light Premium", StringComparison.OrdinalIgnoreCase);
@@ -114,16 +118,16 @@ public static class ThemeManager
     private static string NormalizeTheme(string theme)
     {
         if (string.IsNullOrWhiteSpace(theme))
-            return "Eclipse Dark";
+            return "XD Universe Premium";
         if (Aliases.TryGetValue(theme, out var alias))
             return alias;
         if (Themes.ContainsKey(theme))
             return Themes.First(x => string.Equals(x.Key, theme, StringComparison.OrdinalIgnoreCase)).Key;
-        return "Eclipse Dark";
+        return "XD Universe Premium";
     }
 
     private static string ThemeFile(string theme)
-        => Themes.TryGetValue(theme, out var file) ? file : "EclipseDark";
+        => Themes.TryGetValue(theme, out var file) ? file : "XDUniversePremium";
 
     public static void Apply(string theme, string accent)
     {

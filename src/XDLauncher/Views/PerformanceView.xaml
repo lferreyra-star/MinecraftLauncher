@@ -1,0 +1,52 @@
+<UserControl x:Class="XdLauncher.Views.PerformanceView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="0,0,4,16">
+            <TextBlock Text="XD PERFORMANCE" Style="{StaticResource XdKicker}" />
+            <TextBlock Text="Rendimiento real del sistema" Style="{StaticResource XdSectionTitle}" Margin="0,8,0,4" />
+            <TextBlock Text="Datos leídos de Windows y del proceso del launcher. No se estiman FPS ni valores artificiales."
+                       Style="{StaticResource XdBody}" Margin="0,0,0,18" />
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Grid.Column="0" Style="{StaticResource XdPanel}" Margin="0,0,8,8">
+                    <StackPanel>
+                        <TextBlock Text="PROCESADOR" Style="{StaticResource XdKicker}" />
+                        <TextBlock Text="{Binding CpuName}" Style="{StaticResource XdStatValue}" Margin="0,8,0,0" TextWrapping="Wrap" />
+                        <TextBlock Text="GPU" Style="{StaticResource XdKicker}" Margin="0,18,0,0" />
+                        <TextBlock Text="{Binding GpuName}" Style="{StaticResource XdBody}" Margin="0,6,0,0" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="1" Style="{StaticResource XdPanel}" Margin="8,0,0,8">
+                    <StackPanel>
+                        <TextBlock Text="MEMORIA RAM" Style="{StaticResource XdKicker}" />
+                        <TextBlock Text="{Binding RamUsageText}" Style="{StaticResource XdStatValue}" Margin="0,8,0,0" />
+                        <ProgressBar Height="8" Minimum="0" Maximum="100" Value="{Binding RamUsagePercent, Mode=OneWay}" Margin="0,12,0,0" />
+                        <TextBlock Margin="0,10,0,0" Style="{StaticResource XdBody}">
+                            <Run Text="Total: " /><Run Text="{Binding TotalRamText, Mode=OneWay}" />
+                            <Run Text=" · Disponible: " /><Run Text="{Binding AvailableRamText, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Text="Memoria del launcher" Style="{StaticResource XdKicker}" Margin="0,18,0,0" />
+                        <TextBlock Text="{Binding LauncherMemoryText}" Style="{StaticResource XdStatValue}" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Border Style="{StaticResource XdPanel}" Margin="0,8,0,0">
+                <StackPanel>
+                    <TextBlock Text="SISTEMA" Style="{StaticResource XdKicker}" />
+                    <TextBlock Text="{Binding WindowsName}" FontSize="15" Foreground="{StaticResource XdTextBrush}" Margin="0,8,0,0" />
+                    <TextBlock Text="{Binding Architecture}" Style="{StaticResource XdBody}" Margin="0,4,0,0" />
+                    <TextBlock Text=".NET" Style="{StaticResource XdKicker}" Margin="0,16,0,0" />
+                    <TextBlock Text="{Binding DotNetVersion}" Style="{StaticResource XdBody}" Margin="0,4,0,0" />
+                    <Button Content="ACTUALIZAR DATOS" Style="{StaticResource XdOutlineButton}" HorizontalAlignment="Left"
+                            Margin="0,18,0,0" Command="{Binding RefreshCommand}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

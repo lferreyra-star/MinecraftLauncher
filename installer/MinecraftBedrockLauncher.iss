@@ -5,7 +5,7 @@
 
 #define AppName "XD Launcher"
 #define AppShortName "MinecraftLauncher"
-#define AppVersion "1.3.9"
+#define AppVersion "2.0.1"
 #define AppPublisher "XD Studio"
 #define AppExeName "MinecraftLauncher.exe"
 #define AppId "{{B4E0B7A9-3F1D-4C7E-9E2B-6F5D1A8C2D40}"
@@ -19,7 +19,7 @@ AppPublisher={#AppPublisher}
 AppPublisherURL=https://www.minecraft.net
 AppSupportURL=https://www.minecraft.net
 AppUpdatesURL=https://www.minecraft.net
-DefaultDirName={autopf}\{#AppName}
+DefaultDirName={code:GetInstallDir}
 DefaultGroupName={#AppName}
 UninstallDisplayIcon={app}\{#AppExeName}
 UninstallDisplayName={#AppName}
@@ -45,7 +45,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
 PrivilegesRequiredOverridesAllowed=dialog
 MinVersion=10.0
-VersionInfoVersion=1.3.9
+VersionInfoVersion=2.0.1
 VersionInfoCompany={#AppPublisher}
 VersionInfoDescription=Instalador de XD Launcher (Minecraft Java + Bedrock)
 VersionInfoProductName={#AppName}
@@ -69,6 +69,10 @@ Type: files; Name: "{app}\MinecraftBedrockLauncher.dll"
 Type: files; Name: "{app}\MinecraftBedrockLauncher.deps.json"
 Type: files; Name: "{app}\MinecraftBedrockLauncher.runtimeconfig.json"
 Type: files; Name: "{app}\MinecraftBedrockLauncher.pdb"
+Type: files; Name: "{group}\Minecraft Bedrock Launcher.lnk"
+Type: files; Name: "{group}\Desinstalar XD Launcher.lnk"
+Type: files; Name: "{group}\MINECRAFT MOBILE CONNECT.lnk"
+Type: files; Name: "{autodesktop}\Minecraft Bedrock Launcher.lnk"
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExeName}"; Tasks: startmenuicon
@@ -92,6 +96,16 @@ Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(
 [Code]
 var
   DataDirPage: TInputDirWizardPage;
+
+function GetInstallDir(Param: String): String;
+begin
+  if DirExists(ExpandConstant('{autopf}\Minecraft Bedrock Launcher')) then
+    Result := ExpandConstant('{autopf}\Minecraft Bedrock Launcher')
+  else if DirExists(ExpandConstant('{autopf}\{#AppName}')) then
+    Result := ExpandConstant('{autopf}\{#AppName}')
+  else
+    Result := ExpandConstant('{autopf}\{#AppName}');
+end;
 
 function DefaultDataFolder: String;
 begin

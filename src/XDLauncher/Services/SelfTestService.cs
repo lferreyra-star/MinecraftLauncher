@@ -263,7 +263,7 @@ public sealed class SelfTestService
             using var bridge = new LocalAuthBridge();
             using var http = new HttpClient
             {
-                BaseAddress = new Uri($"http://127.0.0.1:{bridge.Port}"),
+                BaseAddress = new Uri($"http://{bridge.LoopbackHost}:{bridge.Port}"),
                 Timeout = TimeSpan.FromSeconds(10)
             };
 
@@ -1046,6 +1046,29 @@ public sealed class SelfTestService
         }
 
         Line(string.Empty);
+        Line("[31] Diagnóstico de runtimes Java");
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(30));
+            var java = new JavaService(Paths.CreateNoPremiumJavaWorkspace());
+            var diagnostics = await java.DescribeJavaAsync(8, null, timeout.Token);
+            if (string.IsNullOrWhiteSpace(diagnostics.Summary))
+                throw new InvalidOperationException("El diagnóstico no devolvió un resumen.");
+            if (diagnostics.Candidates.Any(candidate => candidate.Status is not
+                ("compatible" or "incompatible" or "descartado" or "ilegible")))
+                throw new InvalidOperationException("Hay candidatos con estado desconocido.");
+            Line($"  {diagnostics.Summary}");
+            Line($"  Candidatos examinados: {diagnostics.Candidates.Count}.");
+            Pass("Diagnóstico Java real y determinista.");
+        }
+        catch (Exception ex)
+        {
+            Fail("Error diagnosticando Java: " + ex.Message);
+            failures++;
+        }
+
+        Line(string.Empty);
         Line("========================================");
         Line(failures == 0
             ? "RESULTADO: correcto (las funciones que requieren Minecraft se omiten si no está instalado)."
@@ -1166,6 +1189,82 @@ public sealed class SelfTestService
         {
             Console.WriteLine("[ERROR] " + ex.Message);
             LogService.Error(ex, "Falló la prueba de integración de NeoForge/Quilt.");
+            return 2;
+        }
+        finally
+        {
+            try
+            {
+                if (Directory.Exists(tempRoot))
+                    Directory.Delete(tempRoot, true);
+            }
+            catch
+            {
+                Console.WriteLine("El directorio temporal se limpiará en el próximo inicio.");
+            }
+        }
+    }
+
+    /// <summary>Inicia realmente Minecraft Java en un workspace aislado y termina el proceso.</summary>
+    public async Task<int> RunJavaLaunchIntegrationAsync(CancellationToken cancellationToken = default)
+    {
+        Console.WriteLine("XD Launcher · prueba real de lanzamiento Java");
+        Console.WriteLine("===========================================");
+        var tempRoot = Path.Combine(Paths.CacheDirectory,
+            "java-launch-integration-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromMinutes(5));
+
+            var workspace = new JavaWorkspace(JavaWorkspaceKind.NoPremium, tempRoot);
+            workspace.EnsureDirectories();
+            var store = new JavaProfileStore(workspace);
+            var versionId = store.Config.LastVersionId;
+            if (string.IsNullOrWhiteSpace(versionId))
+                versionId = "1.16.5";
+
+            var source = new JavaService(Paths.CreateNoPremiumJavaWorkspace());
+            if (!source.IsInstalled(versionId))
+            {
+                Console.WriteLine($"[ERROR] No hay una versión instalada para probar ({versionId}).");
+                return 2;
+            }
+
+            Directory.CreateDirectory(Path.Combine(tempRoot, "game"));
+            var java = source;
+            var session = new JavaSession
+            {
+                IsPremium = false,
+                PlayerName = "XdDiag",
+                Uuid = JavaService.OfflineUuid("XdDiag"),
+                AccessToken = "0",
+                Notice = "Prueba aislada sin cuenta Microsoft."
+            };
+            var result = await java.LaunchAsync(versionId, session, 1024, null, null, timeout.Token,
+                Path.Combine(tempRoot, "game"), string.Empty);
+            if (!result.Success)
+            {
+                Console.WriteLine("[ERROR] " + result.Message);
+                return 2;
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(6), timeout.Token);
+            if (!java.IsRunning(versionId))
+            {
+                Console.WriteLine("[ERROR] El proceso del juego terminó antes de verificarse.");
+                return 2;
+            }
+
+            Console.WriteLine($"[OK] Proceso del juego iniciado (PID {result.ProcessId}) y verificado.");
+            java.Kill(versionId);
+            Console.WriteLine("[OK] Proceso de prueba detenido.");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("[ERROR] " + ex.Message);
+            LogService.Error(ex, "Falló la prueba real de lanzamiento Java.");
             return 2;
         }
         finally

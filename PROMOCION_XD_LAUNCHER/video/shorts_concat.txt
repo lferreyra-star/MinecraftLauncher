@@ -1,0 +1,7 @@
+file 'C:/Users/EVIL/Documents/xD/PROMOCION_XD_LAUNCHER/video/short_00.mp4'
+file 'C:/Users/EVIL/Documents/xD/PROMOCION_XD_LAUNCHER/video/short_01.mp4'
+file 'C:/Users/EVIL/Documents/xD/PROMOCION_XD_LAUNCHER/video/short_02.mp4'
+file 'C:/Users/EVIL/Documents/xD/PROMOCION_XD_LAUNCHER/video/short_03.mp4'
+file 'C:/Users/EVIL/Documents/xD/PROMOCION_XD_LAUNCHER/video/short_04.mp4'
+file 'C:/Users/EVIL/Documents/xD/PROMOCION_XD_LAUNCHER/video/short_05.mp4'
+file 'C:/Users/EVIL/Documents/xD/PROMOCION_XD_LAUNCHER/video/short_06.mp4'

@@ -8,7 +8,8 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Themes/Shared.xaml" />
-                <ResourceDictionary Source="Themes/EclipseDark.xaml" />
+                <ResourceDictionary Source="Themes/XDUniversePremium.xaml" />
+                <ResourceDictionary Source="Themes/XDUniverse.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
             <DataTemplate DataType="{x:Type vm:HomeViewModel}">
@@ -43,6 +44,15 @@
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:MobileConnectState}">
                 <views:MobileView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:PerformanceViewModel}">
+                <views:PerformanceView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:BackupViewModel}">
+                <views:BackupView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:ServersViewModel}">
+                <views:ServersView />
             </DataTemplate>
         </ResourceDictionary>
     </Application.Resources>

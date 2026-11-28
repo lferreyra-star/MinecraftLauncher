@@ -17,9 +17,9 @@ public partial class OnboardingWindow : Window
 
     public bool Completed { get; private set; }
 
-    public string Language { get; private set; } = "Español";
+    public string SelectedLanguage { get; private set; } = "Español";
 
-    public string InitialSection { get; private set; } = "java";
+    public string InitialSection { get; private set; } = "home";
 
     public static OnboardingWindow Ask(string? displayName)
     {
@@ -61,12 +61,12 @@ public partial class OnboardingWindow : Window
             return;
         }
 
-        Language = (LanguageCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Español";
+        SelectedLanguage = (LanguageCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Español";
         InitialSection = (InitialPlatformCombo.SelectedIndex) switch
         {
             1 => "game",
             2 => "mods",
-            _ => "java"
+            _ => "home"
         };
         Completed = true;
         DialogResult = true;

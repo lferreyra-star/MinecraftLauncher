@@ -27,6 +27,16 @@ public sealed class UpdateService
         if (!string.Equals(actualSha256, info.Sha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("La integridad del instalador falló (SHA-256).");
 
+        var installerVersion = ParseVersion(FileVersionInfo.GetVersionInfo(setupPath).FileVersion);
+        var announcedVersion = ParseVersion(info.LatestVersion);
+        var currentVersion = ParseVersion(AppInfo.FullVersion);
+        if (installerVersion is null)
+            throw new InvalidOperationException("El instalador descargado no declara una versión válida.");
+        if (announcedVersion is not null && installerVersion < announcedVersion)
+            throw new InvalidOperationException("El instalador descargado es anterior al version anunciada; no se instalará.");
+        if (currentVersion is not null && installerVersion < currentVersion)
+            throw new InvalidOperationException("El instalador descargado es anterior al launcher instalado; no se degradará.");
+
         var currentExe = Environment.ProcessPath ?? AppContext.BaseDirectory;
         var installDirectory = Path.GetDirectoryName(currentExe) ?? AppContext.BaseDirectory;
         var arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /DIR=\"" + installDirectory + "\"";
@@ -44,5 +54,20 @@ public sealed class UpdateService
 
         Process.Start(new ProcessStartInfo(currentExe) { UseShellExecute = true });
         return true;
+    }
+
+    private static Version? ParseVersion(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+
+        var text = value.Trim().TrimStart('v', 'V');
+        var plus = text.IndexOf('+');
+        if (plus >= 0)
+            text = text[..plus];
+        var dash = text.IndexOf('-');
+        if (dash >= 0)
+            text = text[..dash];
+        return Version.TryParse(text, out var version) ? version : null;
     }
 }

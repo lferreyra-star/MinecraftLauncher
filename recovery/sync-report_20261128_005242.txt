@@ -1,0 +1,10 @@
+﻿[00:52:42] Version objetivo: 2.0.0
+[00:52:42] Directorio instalado: C:\Program Files\Minecraft Bedrock Launcher
+[00:52:42] Respaldo previo: C:\Users\EVIL\Documents\xD\recovery\installed_backup_20261128_005242
+[00:52:43] bin/obj limpios
+[00:53:27] Publicacion Release self-contained completada
+[00:53:27] EXE publicado: C:\Users\EVIL\Documents\xD\dist\MinecraftLauncher\MinecraftLauncher.exe Â· version 2.0.0.0
+[00:54:09] Instalador: C:\Users\EVIL\Documents\xD\dist\MinecraftLauncher_Setup.exe Â· version 2.0.0                Â· SHA256 0F39689DF3B80D9FF55523D589685C7EBF2F76E0EACA27A585C644DD1AC236D4
+[00:54:09] Archivos sincronizados (sin /MIR: data.path.txt se conserva)
+[00:54:10] Verificacion SHA256 instalada: 22ED4D9CC4B547E50D4706F5B34186BBEE9C2CF443CB5303B5F2306C8CE3D984
+[00:54:10] Accesos directos actualizados; los obsoletos se respaldaron

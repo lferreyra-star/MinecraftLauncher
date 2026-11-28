@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/XD.Core/XD.Core.csproj" />
+  <Project Path="src/XD.Infrastructure/XD.Infrastructure.csproj" />
+  <Project Path="src/XDLauncher/XDLauncher.csproj" />
+  <Project Path="tests/XD.Tests/XD.Tests.csproj" />
+</Solution>

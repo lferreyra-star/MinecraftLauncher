@@ -16,8 +16,8 @@
     <PlatformTarget>x64</PlatformTarget>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
-    <Version>1.3.9</Version>
-    <FileVersion>1.3.9.0</FileVersion>
+    <Version>2.0.1</Version>
+    <FileVersion>2.0.1.0</FileVersion>
     <Product>XD Launcher</Product>
     <AssemblyTitle>XD Launcher</AssemblyTitle>
     <Company>XD Studio</Company>
@@ -38,6 +38,11 @@
     <MetadataUpdaterSupport>True</MetadataUpdaterSupport>
     <XamlDebuggingInformation>True</XamlDebuggingInformation>
   </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\XD.Core\XD.Core.csproj" />
+    <ProjectReference Include="..\XD.Infrastructure\XD.Infrastructure.csproj" />
+  </ItemGroup>
 
   <ItemGroup>
     <ApplicationDefinition Include="App.xaml" />

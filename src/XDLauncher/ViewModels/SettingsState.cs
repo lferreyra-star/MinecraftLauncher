@@ -60,6 +60,8 @@ public sealed class SettingsState : ObservableObject
 
         Accents =
         [
+            new AccentOption { Name = "Violeta Neón", Hex = "#9146FF" },
+            new AccentOption { Name = "Verde Neón", Hex = "#39FF14" },
             new AccentOption { Name = "Verde", Hex = "#5CE07A" },
             new AccentOption { Name = "Esmeralda", Hex = "#2DD4A7" },
             new AccentOption { Name = "Lima", Hex = "#B4E64B" },

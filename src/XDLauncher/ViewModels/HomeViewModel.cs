@@ -12,6 +12,7 @@ public sealed class HomeViewModel : ObservableObject
     private readonly SettingsState _settings;
     private XdAccount _account;
     private string _selectedEditionId = "bedrock";
+    private bool _javaSubscribed;
 
 
     private readonly DispatcherTimer _bannerTimer;
@@ -106,6 +107,11 @@ public sealed class HomeViewModel : ObservableObject
                 SelectedEditionId = id;
         });
         MainActionCommand = new RelayCommand(MainAction);
+        RefreshNewsCommand = new AsyncRelayCommand(async () =>
+        {
+            await Catalog.RefreshAsync();
+            NotifyAll();
+        }, onError: ex => LogService.Error(ex, "No se pudieron actualizar las novedades."));
 
         Game.PropertyChanged += (_, _) => NotifyAll();
         Catalog.PropertyChanged += (_, _) => NotifyAll();
@@ -118,6 +124,11 @@ public sealed class HomeViewModel : ObservableObject
         settings.WindowPlacementChanged += () =>
         {
             OnPropertyChanged(nameof(BackgroundPath));
+        };
+        settings.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(SettingsState.ShowNews))
+                OnPropertyChanged(nameof(ShowNewsSection));
         };
     }
 
@@ -142,6 +153,25 @@ public sealed class HomeViewModel : ObservableObject
         OnPropertyChanged(nameof(AccountStatusLabel));
     }
     public JavaViewModel? JavaPage { get; set; }
+    public ModsCenterViewModel? ModsPage { get; set; }
+    public DownloadViewModel? DownloadsPage { get; set; }
+
+    public void RefreshDashboardData()
+    {
+        if (JavaPage is not null && !_javaSubscribed)
+        {
+            _javaSubscribed = true;
+            JavaPage.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName is nameof(JavaViewModel.SelectedVersion) or nameof(JavaViewModel.Versions))
+                {
+                    OnPropertyChanged(nameof(VersionOptions));
+                    OnPropertyChanged(nameof(SelectedVersionId));
+                }
+            };
+        }
+        NotifyAll();
+    }
 
     public ObservableCollection<NewsItem> News => Catalog.News;
     public bool HasNews => News.Count > 0;
@@ -185,6 +215,75 @@ public sealed class HomeViewModel : ObservableObject
     public RelayCommand OpenMobileCommand { get; }
     public RelayCommand SelectEditionCommand { get; }
     public RelayCommand MainActionCommand { get; }
+    public AsyncRelayCommand RefreshNewsCommand { get; }
+
+    public bool AnimationsEnabled => _settings.Settings.AnimationsEnabled && !AnimationHelper.ReduceMotion;
+    public bool IsPlayBusy => Game.IsLaunching || JavaPage?.IsBusy == true;
+
+    public string PlayTimeValue => "No disponible";
+    public string WorldsValue => Game.Worlds.Count > 0 ? Game.Worlds.Count.ToString() : "—";
+    public string ModsValue => ModsPage?.Library.Count.ToString() ?? "—";
+    public string ProfilesValue => JavaPage is null ? "—" : JavaPage.Versions.Count(v => v.HasProfile).ToString();
+    public string LastVersionValue => JavaPage?.SelectedVersion?.Id ?? Game.VersionLabel;
+    public string HeroVersionLabel => JavaPage?.SelectedVersion?.Id ?? Game.VersionLabel;
+    public string HeroLoaderLabel => JavaPage?.LoaderVersionLabel ?? "Vanilla";
+    public string HeroInstallState => JavaPage?.SelectedVersion is { IsInstalled: true }
+        ? "Instalada"
+        : "No instalada";
+
+    public IReadOnlyList<string> VersionOptions =>
+        JavaPage is { Versions.Count: > 0 } java
+            ? java.Versions.Select(version => version.Id).ToList()
+            : [Game.VersionLabel];
+
+    public string SelectedVersionId
+    {
+        get => JavaPage?.SelectedVersion?.Id ?? VersionOptions.FirstOrDefault() ?? string.Empty;
+        set
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return;
+            var version = JavaPage?.Versions.FirstOrDefault(item => item.Id == value);
+            if (version is null)
+                return;
+            JavaPage!.SelectedVersion = version;
+            OnPropertyChanged(nameof(SelectedVersionId));
+            OnPropertyChanged(nameof(HeroVersionLabel));
+            OnPropertyChanged(nameof(HeroInstallState));
+            OnPropertyChanged(nameof(MainActionLabel));
+            OnPropertyChanged(nameof(MainActionHint));
+        }
+    }
+
+    public bool ShowNewsSection => ShowNews && HasNews;
+
+    public string DiskFreeText
+    {
+        get
+        {
+            try
+            {
+                var root = Path.GetPathRoot(Paths.AppDataRoot);
+                if (string.IsNullOrWhiteSpace(root))
+                    return "No disponible";
+                var drive = new DriveInfo(root);
+                return $"{drive.AvailableFreeSpace / 1024d / 1024d / 1024d:0.#} GB libres";
+            }
+            catch
+            {
+                return "No disponible";
+            }
+        }
+    }
+
+    public string ConnectionStatusText => Catalog.IsOffline ? "Sin conexión" : "Estable";
+    public string MinecraftStatusText => Game.StatusHeadline;
+    public string DownloadsStatusText => DownloadsPage is null
+        ? "—"
+        : DownloadsPage.ActiveDownloads == 0
+            ? "Sin descargas activas"
+            : $"{DownloadsPage.ActiveDownloads} en curso";
+    public string ServicesStatusText => Mobile.StatusLabel;
 
     /// <summary>Selected edition: java, bedrock or android.</summary>
     public string SelectedEditionId
@@ -331,5 +430,21 @@ public sealed class HomeViewModel : ObservableObject
         OnPropertyChanged(nameof(MainActionGlyph));
         OnPropertyChanged(nameof(MainActionHint));
         OnPropertyChanged(nameof(ShowVerify));
+        OnPropertyChanged(nameof(IsPlayBusy));
+        OnPropertyChanged(nameof(WorldsValue));
+        OnPropertyChanged(nameof(ModsValue));
+        OnPropertyChanged(nameof(ProfilesValue));
+        OnPropertyChanged(nameof(LastVersionValue));
+        OnPropertyChanged(nameof(HeroVersionLabel));
+        OnPropertyChanged(nameof(HeroLoaderLabel));
+        OnPropertyChanged(nameof(HeroInstallState));
+        OnPropertyChanged(nameof(VersionOptions));
+        OnPropertyChanged(nameof(SelectedVersionId));
+        OnPropertyChanged(nameof(ShowNewsSection));
+        OnPropertyChanged(nameof(ConnectionStatusText));
+        OnPropertyChanged(nameof(MinecraftStatusText));
+        OnPropertyChanged(nameof(DownloadsStatusText));
+        OnPropertyChanged(nameof(ServicesStatusText));
+        OnPropertyChanged(nameof(DiskFreeText));
     }
 }

@@ -1,6 +1,6 @@
-using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using XdLauncher.Infrastructure;
 
 namespace XdLauncher.Services;
 
@@ -14,10 +14,10 @@ public sealed class StoredAccount
     [JsonPropertyName("savedAt")] public DateTimeOffset SavedAt { get; set; }
 }
 
-/// <summary>Handles refresh-token persistence with Windows DPAPI (current user scope).</summary>
 public static class AccountStore
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    private static readonly DpapiSecureStore SecureStore = new();
 
     public static void Save(string? refreshToken, Models.PlayerProfile? profile)
     {
@@ -57,8 +57,7 @@ public static class AccountStore
             if (stored?.ProtectedRefreshToken is null)
                 return (null, stored);
 
-            var tokenBytes = Convert.FromBase64String(stored.ProtectedRefreshToken);
-            var token = Unprotect(tokenBytes);
+            var token = Unprotect(Convert.FromBase64String(stored.ProtectedRefreshToken));
             return (token, stored);
         }
         catch (Exception ex)
@@ -81,85 +80,11 @@ public static class AccountStore
         }
     }
 
-    public static byte[] Protect(string text)
-        => ProtectBytes(System.Text.Encoding.UTF8.GetBytes(text));
+    public static byte[] Protect(string text) => SecureStore.Protect(System.Text.Encoding.UTF8.GetBytes(text));
 
-    public static string Unprotect(byte[] data)
-        => System.Text.Encoding.UTF8.GetString(UnprotectBytes(data));
+    public static string Unprotect(byte[] data) => System.Text.Encoding.UTF8.GetString(SecureStore.Unprotect(data));
 
-    public static byte[] ProtectBytes(byte[] data)
-    {
-        var input = new DATA_BLOB { cbData = data.Length, pbData = Marshal.AllocHGlobal(data.Length) };
-        try
-        {
-            Marshal.Copy(data, 0, input.pbData, data.Length);
-            if (!CryptProtectData(ref input, "XD Launcher", IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 0, out var output))
-                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+    public static byte[] ProtectBytes(byte[] data) => SecureStore.Protect(data);
 
-            try
-            {
-                var result = new byte[output.cbData];
-                Marshal.Copy(output.pbData, result, 0, output.cbData);
-                return result;
-            }
-            finally
-            {
-                if (output.pbData != IntPtr.Zero)
-                    LocalFree(output.pbData);
-            }
-        }
-        finally
-        {
-            if (input.pbData != IntPtr.Zero)
-                Marshal.FreeHGlobal(input.pbData);
-        }
-    }
-
-    public static byte[] UnprotectBytes(byte[] data)
-    {
-        var input = new DATA_BLOB { cbData = data.Length, pbData = Marshal.AllocHGlobal(data.Length) };
-        try
-        {
-            Marshal.Copy(data, 0, input.pbData, data.Length);
-            if (!CryptUnprotectData(ref input, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 0, out var output))
-                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
-
-            try
-            {
-                var result = new byte[output.cbData];
-                Marshal.Copy(output.pbData, result, 0, output.cbData);
-                return result;
-            }
-            finally
-            {
-                if (output.pbData != IntPtr.Zero)
-                    LocalFree(output.pbData);
-            }
-        }
-        finally
-        {
-            if (input.pbData != IntPtr.Zero)
-                Marshal.FreeHGlobal(input.pbData);
-        }
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct DATA_BLOB
-    {
-        public int cbData;
-        public IntPtr pbData;
-    }
-
-    [DllImport("crypt32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool CryptProtectData(ref DATA_BLOB pDataIn, string? szDataDescr, IntPtr pOptionalEntropy,
-        IntPtr pvReserved, IntPtr pPromptStruct, int dwFlags, out DATA_BLOB pDataOut);
-
-    [DllImport("crypt32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool CryptUnprotectData(ref DATA_BLOB pDataIn, IntPtr ppszDataDescr, IntPtr pOptionalEntropy,
-        IntPtr pvReserved, IntPtr pPromptStruct, int dwFlags, out DATA_BLOB pDataOut);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern IntPtr LocalFree(IntPtr hMem);
+    public static byte[] UnprotectBytes(byte[] data) => SecureStore.Unprotect(data);
 }
